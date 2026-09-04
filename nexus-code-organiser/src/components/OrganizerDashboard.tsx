@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { Contest, Problem, TestCase, Role, getContestStatus } from "../types/contest";
 import { Plus, Users, Code, Trophy, ArrowRight, Play, Calendar, Shield, Sparkles, CheckCircle2, Clock, Trash2, FileText, Check, AlertCircle, LogIn, Lock, RefreshCw, Edit3, Search, Filter, X } from "lucide-react";
 import { useSession, signIn } from "next-auth/react";
+import { DeleteContestModal } from "./DeleteContestModal";
 
 interface OrganizerDashboardProps {
   contests: Contest[];
@@ -44,6 +45,7 @@ export const OrganizerDashboard: React.FC<OrganizerDashboardProps> = ({
   const { data: session } = useSession();
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [deletingContestTarget, setDeletingContestTarget] = useState<Contest | null>(null);
   const [activeStep, setActiveStep] = useState<1 | 2>(1);
 
   // Search & Filter State
@@ -939,9 +941,7 @@ export const OrganizerDashboard: React.FC<OrganizerDashboardProps> = ({
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
-                          if (window.confirm(`Are you sure you want to delete contest "${contest.title}"? This cannot be undone.`)) {
-                            onDeleteContest(contest.id);
-                          }
+                          setDeletingContestTarget(contest);
                         }}
                         className="inline-flex items-center gap-1 rounded-xl border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs font-semibold text-rose-400 transition hover:bg-rose-600 hover:text-white"
                         title="Delete Contest"
@@ -2589,6 +2589,19 @@ export const OrganizerDashboard: React.FC<OrganizerDashboardProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {/* Dedicated Delete Contest Modal */}
+      {deletingContestTarget && (
+        <DeleteContestModal
+          contest={deletingContestTarget}
+          onClose={() => setDeletingContestTarget(null)}
+          onConfirmDelete={(contestId) => {
+            if (onDeleteContest) {
+              onDeleteContest(contestId);
+            }
+          }}
+        />
       )}
     </div>
   );

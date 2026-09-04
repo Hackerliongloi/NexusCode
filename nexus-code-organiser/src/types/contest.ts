@@ -31,6 +31,7 @@ export interface User {
   email: string;
   role: Role;
   avatarUrl?: string;
+  contestId?: string;
 }
 
 export interface TestCase {

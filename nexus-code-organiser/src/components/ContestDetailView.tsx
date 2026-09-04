@@ -7,6 +7,7 @@ import { ContestStatsView } from "./ContestStatsView";
 import { SubmissionsView } from "./SubmissionsView";
 import { ProblemsView } from "./ProblemsView";
 import { ParticipantsView } from "./ParticipantsView";
+import { DeleteContestModal } from "./DeleteContestModal";
 import { Trophy, BookOpen, Users, FileCode, BarChart3, ArrowLeft, Code, Clock, Shield, Sparkles, Trash2 } from "lucide-react";
 
 interface ContestDetailViewProps {
@@ -36,6 +37,7 @@ export const ContestDetailView: React.FC<ContestDetailViewProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<string>(initialTab);
   const [submissionUserFilter, setSubmissionUserFilter] = useState<{ userId: string; userName: string } | null>(null);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
   // Dynamically compute participant count from DB participants & submissions
   const submissionUserIds = new Set(submissions.map((s) => s.userId));
@@ -70,11 +72,7 @@ export const ContestDetailView: React.FC<ContestDetailViewProps> = ({
 
           {onDeleteContest && (
             <button
-              onClick={() => {
-                if (window.confirm(`Are you sure you want to delete contest "${contest.title}"? This action cannot be undone.`)) {
-                  onDeleteContest(contest.id);
-                }
-              }}
+              onClick={() => setIsDeleteModalOpen(true)}
               className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-400 transition hover:bg-rose-600 hover:text-white"
               title="Delete Contest"
             >
@@ -304,6 +302,19 @@ export const ContestDetailView: React.FC<ContestDetailViewProps> = ({
           <ContestStatsView contest={contest} submissions={submissions} />
         )}
       </div>
+
+      {/* Dedicated Delete Contest Confirmation Modal */}
+      {isDeleteModalOpen && (
+        <DeleteContestModal
+          contest={contest}
+          onClose={() => setIsDeleteModalOpen(false)}
+          onConfirmDelete={(contestId) => {
+            if (onDeleteContest) {
+              onDeleteContest(contestId);
+            }
+          }}
+        />
+      )}
     </div>
   );
 };

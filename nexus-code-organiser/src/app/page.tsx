@@ -99,9 +99,15 @@ export default function Home() {
   const handleSelectContest = (contestId: string, defaultTab: string = "leaderboard") => {
     setSelectedContestId(contestId);
     setActiveSubTab(defaultTab);
+    if (contestId !== "c-1") {
+      setSubmissions((prev) => prev.filter((s) => s.contestId === contestId));
+      setParticipants((prev) => prev.filter((p) => p.contestId === contestId));
+    }
   };
 
   const handleCreateContest = async (newContest: Contest) => {
+    setSubmissions([]);
+    setParticipants([]);
     try {
       const res = await fetch("/api/contests", {
         method: "POST",

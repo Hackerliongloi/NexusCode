@@ -35,12 +35,17 @@ export const LiveLeaderboard: React.FC<LiveLeaderboardProps> = ({
   const [highlightedUser, setHighlightedUser] = useState<string | null>(null);
   const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false);
 
+  // Filter registered participants relevant to this contest to prevent flickering
+  const relevantParticipants = (registeredParticipants || []).filter(
+    (p) => !p.contestId || p.contestId === contest.id
+  );
+
   // Derived Leaderboard calculated from submissions & registered participants state
-  const leaderboard = calculateLeaderboard(contest.problems, submissions, registeredParticipants);
+  const leaderboard = calculateLeaderboard(contest.problems, submissions, relevantParticipants);
 
   // Dynamic participant count derived live from registered participants & submissions
   const submissionUserIds = new Set(submissions.map((s) => s.userId));
-  const regUserIds = new Set(registeredParticipants.map((u) => u.id));
+  const regUserIds = new Set(relevantParticipants.map((u) => u.id));
   const allUserIds = new Set([...Array.from(submissionUserIds), ...Array.from(regUserIds)]);
   const totalParticipantsCount = Math.max(contest.totalParticipants || 0, leaderboard.length, allUserIds.size);
 

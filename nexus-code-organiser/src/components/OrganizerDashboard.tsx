@@ -116,6 +116,12 @@ export const OrganizerDashboard: React.FC<OrganizerDashboardProps> = ({
 
   const handleSaveQuickDuration = async () => {
     if (!editingDurationContest) return;
+    const currentStatus = getContestStatus(editingDurationContest.startTime, editingDurationContest.endTime, editingDurationContest.status);
+    if (currentStatus !== "UPCOMING") {
+      alert("Duration editing is locked once a contest is LIVE or ENDED.");
+      setEditingDurationContest(null);
+      return;
+    }
     setIsSavingQuickDuration(true);
     try {
       const durFormatted = formatDurationMinutes(quickDurationMins);
@@ -168,6 +174,12 @@ export const OrganizerDashboard: React.FC<OrganizerDashboardProps> = ({
 
   const handleSaveQuickTimings = async () => {
     if (!editingTimingsContest) return;
+    const currentStatus = getContestStatus(editingTimingsContest.startTime, editingTimingsContest.endTime, editingTimingsContest.status);
+    if (currentStatus !== "UPCOMING") {
+      alert("Timings editing is locked once a contest is LIVE or ENDED.");
+      setEditingTimingsContest(null);
+      return;
+    }
     const startMs = new Date(quickStartTimeStr).getTime();
     const endMs = new Date(quickEndTimeStr).getTime();
     if (isNaN(startMs) || isNaN(endMs)) {
@@ -864,7 +876,7 @@ export const OrganizerDashboard: React.FC<OrganizerDashboardProps> = ({
                 {/* Actions Row */}
                 <div className="mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-zinc-800/80 pt-4">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    {!isEnded && (
+                    {isUpcoming && (
                       <>
                         <button
                           onClick={(e) => {

@@ -172,6 +172,10 @@ export const OrganizerDashboard: React.FC<OrganizerDashboardProps> = ({
       alert("Please enter a valid start and end date/time.");
       return;
     }
+    if (startMs < Date.now() - 60000) {
+      alert("Contest start time cannot be set in the past. Please select a valid current or future date and time.");
+      return;
+    }
     if (endMs <= startMs) {
       alert("End time must be strictly after the start time.");
       return;
@@ -456,22 +460,22 @@ export const OrganizerDashboard: React.FC<OrganizerDashboardProps> = ({
     }
 
     try {
-      const startMs = new Date(startTimeStr).getTime() || Date.now();
-      const endMs = new Date(endTimeStr).getTime() || (Date.now() + 2 * 3600 * 1000);
+      const startMs = new Date(startTimeStr).getTime();
       const nowMs = Date.now();
 
-      if (scheduleMode === "SCHEDULED" && startMs < nowMs - 60000) {
-        alert("Start time cannot be set in the past for a scheduled upcoming contest. Please select a future date and time.");
+      if (isNaN(startMs)) {
+        alert("Please enter a valid Start Date and Time.");
         setActiveStep(1);
         return;
       }
 
-      if (endMs <= startMs) {
-        alert("End time must be after the start time.");
+      if (startMs < nowMs - 60000) {
+        alert("Contest start time cannot be set in the past. Please select a valid current or future date and time.");
         setActiveStep(1);
         return;
       }
 
+      const endMs = startMs + createDurationMinutes * 60 * 1000;
       setIsSubmitting(true);
 
       const startIso = new Date(startMs).toISOString();
@@ -1257,28 +1261,48 @@ export const OrganizerDashboard: React.FC<OrganizerDashboardProps> = ({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                       <div>
                         <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
-                          Start Date & Time (Participation Opens)
+                          Start Date & Time (Participation Opens) *
                         </label>
                         <input
                           type="datetime-local"
                           required
+                          min={toLocalDatetimeString(new Date())}
                           value={startTimeStr}
-                          onChange={(e) => setStartTimeStr(e.target.value)}
-                          className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-xs font-mono text-white focus:border-indigo-500 focus:outline-none"
+                          onChange={(e) => {
+                            const newStart = e.target.value;
+                            setStartTimeStr(newStart);
+                            const startMs = new Date(newStart).getTime();
+                            if (!isNaN(startMs)) {
+                              setEndTimeStr(toLocalDatetimeString(new Date(startMs + createDurationMinutes * 60 * 1000)));
+                            }
+                          }}
+                          className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-xs font-mono text-white focus:border-indigo-500 focus:outline-none"
                         />
+                        <p className="text-[10px] text-zinc-500 mt-1">
+                          Select current or future start time. Contests cannot be created in the past.
+                        </p>
                       </div>
 
                       <div>
                         <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
-                          End Date & Time (Participation Closes)
+                          Contest Participation Closes (Auto-Calculated)
                         </label>
-                        <input
-                          type="datetime-local"
-                          required
-                          value={endTimeStr}
-                          onChange={(e) => setEndTimeStr(e.target.value)}
-                          className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-xs font-mono text-white focus:border-indigo-500 focus:outline-none"
-                        />
+                        <div className="w-full rounded-xl border border-zinc-800/80 bg-zinc-950/80 px-3.5 py-2.5 flex items-center justify-between">
+                          <span className="text-xs font-mono font-bold text-rose-400">
+                            {(() => {
+                              const startMs = new Date(startTimeStr).getTime();
+                              if (isNaN(startMs)) return "Invalid Start Time";
+                              const endObj = new Date(startMs + createDurationMinutes * 60 * 1000);
+                              return endObj.toLocaleString([], { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+                            })()}
+                          </span>
+                          <span className="text-[10px] font-bold text-zinc-400 bg-zinc-900 border border-zinc-800 px-2 py-0.5 rounded-full">
+                            Start Time + {getCalculatedDuration().text}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-zinc-500 mt-1">
+                          Calculated automatically from Start Date/Time + Contest Duration.
+                        </p>
                       </div>
                     </div>
                   </div>

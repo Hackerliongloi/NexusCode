@@ -7,19 +7,19 @@ import { prisma } from "@/lib/prisma";
 if (process.env.VERCEL || process.env.NODE_ENV === 'production') {
   const host = process.env.NEXTAUTH_URL && !process.env.NEXTAUTH_URL.includes('localhost')
     ? process.env.NEXTAUTH_URL
-    : (process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL || 'cs-club-platform.vercel.app');
+    : (process.env.VERCEL_PROJECT_PRODUCTION_URL || 'nexus-code-theta.vercel.app');
   process.env.NEXTAUTH_URL = host.startsWith('http') ? host : `https://${host}`;
 }
 
 const handler = NextAuth({
-  secret: process.env.NEXTAUTH_SECRET,
+  secret: process.env.NEXTAUTH_SECRET || "super-secret-key-for-local-dev-only",
   session: {
     strategy: "jwt",
   },
   providers: [
     GoogleProvider({
-      clientId: process.env.GOOGLE_CLIENT_ID || "mock-client-id",
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET || "mock-client-secret",
+      clientId: process.env.GOOGLE_CLIENT_ID || "",
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET || "",
     }),
     CredentialsProvider({
       name: "Email & Name",

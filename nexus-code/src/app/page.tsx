@@ -12,11 +12,6 @@ export default function LandingPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [completedContestCode, setCompletedContestCode] = useState<string | null>(null);
 
-  const [emailInput, setEmailInput] = useState("");
-  const [nameInput, setNameInput] = useState("");
-  const [authMode, setAuthMode] = useState<'email' | 'google'>('email');
-  const [submittingAuth, setSubmittingAuth] = useState(false);
-
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const err = params.get('error');
@@ -33,26 +28,6 @@ export default function LandingPage() {
   const handleLogin = () => {
     setErrorMessage(null);
     signIn('google', { callbackUrl: '/' }, { prompt: 'select_account' });
-  };
-
-  const handleEmailLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!emailInput.trim()) return;
-    setSubmittingAuth(true);
-    setErrorMessage(null);
-    try {
-      const res = await signIn('credentials', {
-        redirect: false,
-        email: emailInput.trim(),
-        name: nameInput.trim() || 'Participant',
-      });
-      if (res?.error) {
-        setErrorMessage('Failed to sign in. Please check your details and try again.');
-      }
-    } catch (err: any) {
-      setErrorMessage(err.message || 'Authentication error');
-    }
-    setSubmittingAuth(false);
   };
 
   const handleEnterContest = (e: React.FormEvent) => {
@@ -148,52 +123,43 @@ export default function LandingPage() {
           <p style={{ color: 'var(--text-secondary)' }}>Loading session...</p>
         ) : !session ? (
           <div>
-            {authMode === 'email' ? (
-              <form onSubmit={handleEmailLogin} style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginBottom: '1.5rem' }}>
-                <p style={{ marginBottom: '0.5rem', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-                  Sign in with your email address to get started
-                </p>
-                <input
-                  type="text"
-                  placeholder="Your Name (Optional)"
-                  value={nameInput}
-                  onChange={(e) => setNameInput(e.target.value)}
-                  className="input-field"
-                  style={{ textAlign: 'center' }}
+            <p style={{ marginBottom: '1.5rem', color: 'var(--text-secondary)', fontSize: '0.95rem' }}>
+              Sign in using your Google account to access contests
+            </p>
+            <button
+              className="btn-primary"
+              style={{
+                width: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '0.75rem',
+                padding: '12px 20px',
+                fontSize: '1rem',
+                fontWeight: 500
+              }}
+              onClick={handleLogin}
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24">
+                <path
+                  fill="#EA4335"
+                  d="M12 5c1.6 0 3 .6 4.1 1.6l3.1-3.1C17.3 1.8 14.8 1 12 1 7.5 1 3.7 3.6 1.9 7.3l3.7 2.9C6.5 7.3 9 5 12 5z"
                 />
-                <input
-                  type="email"
-                  placeholder="name@example.com"
-                  value={emailInput}
-                  onChange={(e) => setEmailInput(e.target.value)}
-                  className="input-field"
-                  style={{ textAlign: 'center' }}
-                  required
+                <path
+                  fill="#4285F4"
+                  d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.7l3.7 2.9c2.2-2 3.7-5 3.7-8.8z"
                 />
-                <button type="submit" className="btn-primary" style={{ width: '100%' }} disabled={submittingAuth}>
-                  {submittingAuth ? 'Signing In...' : 'Sign In with Email'}
-                </button>
-              </form>
-            ) : (
-              <div style={{ marginBottom: '1.5rem' }}>
-                <p style={{ marginBottom: '1.5rem', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-                  Sign in using your Google account
-                </p>
-                <button className="btn-primary" style={{ width: '100%' }} onClick={handleLogin}>
-                  Continue with Google
-                </button>
-              </div>
-            )}
-
-            <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: '1rem', marginTop: '0.5rem' }}>
-              <button
-                type="button"
-                style={{ background: 'transparent', border: 'none', color: 'var(--accent-primary)', cursor: 'pointer', fontSize: '0.85rem' }}
-                onClick={() => setAuthMode(authMode === 'email' ? 'google' : 'email')}
-              >
-                {authMode === 'email' ? 'Or Sign In with Google →' : '← Or Sign In with Email & Name'}
-              </button>
-            </div>
+                <path
+                  fill="#FBBC05"
+                  d="M5.6 14.8c-.3-.8-.4-1.8-.4-2.8s.1-2 .4-2.8L1.9 6.3C.7 8.7 0 10.3 0 12s.7 3.3 1.9 5.7l3.7-2.9z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M12 23c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3 0-5.5-2.3-6.4-5.2L1.9 16C3.7 19.7 7.5 23 12 23z"
+                />
+              </svg>
+              Sign In with Google
+            </button>
           </div>
         ) : (
           <form onSubmit={handleEnterContest}>

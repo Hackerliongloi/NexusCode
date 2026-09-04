@@ -1,8 +1,10 @@
 # Nexus Code Organiser (Admin & Organiser Portal)
 
 ![Live Deployment](https://img.shields.io/badge/Deployment-Live%20on%20Vercel-emerald?style=for-the-badge&logo=vercel)
+![GitHub Repository](https://img.shields.io/badge/GitHub-Hackerliongloi%2FNexusCode-black?style=for-the-badge&logo=github)
 
-**Live URL**: [https://cs-club-organiser.vercel.app](https://cs-club-organiser.vercel.app)
+- **Live URL**: [https://cs-club-organiser.vercel.app](https://cs-club-organiser.vercel.app)
+- **GitHub Repo**: [https://github.com/Hackerliongloi/NexusCode.git](https://github.com/Hackerliongloi/NexusCode.git)
 
 The organiser and administrator management portal for Nexus Code.
 

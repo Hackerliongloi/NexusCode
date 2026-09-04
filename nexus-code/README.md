@@ -1,8 +1,10 @@
 # Nexus Code Platform (Student & Participant Portal)
 
 ![Live Deployment](https://img.shields.io/badge/Deployment-Live%20on%20Vercel-emerald?style=for-the-badge&logo=vercel)
+![GitHub Repository](https://img.shields.io/badge/GitHub-Hackerliongloi%2FNexusCode-black?style=for-the-badge&logo=github)
 
-**Live URL**: [https://cs-club-platform.vercel.app](https://cs-club-platform.vercel.app)
+- **Live URL**: [https://cs-club-platform.vercel.app](https://cs-club-platform.vercel.app)
+- **GitHub Repo**: [https://github.com/Hackerliongloi/NexusCode.git](https://github.com/Hackerliongloi/NexusCode.git)
 
 The student-facing competitive programming platform for Nexus Code.
 

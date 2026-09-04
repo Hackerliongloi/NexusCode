@@ -2,18 +2,20 @@
 
 ![Nexus Code Banner](https://img.shields.io/badge/Platform-Nexus%20Code-indigo?style=for-the-badge&logo=nextdotjs)
 ![Deployment Status](https://img.shields.io/badge/Status-Live%20on%20Vercel-emerald?style=for-the-badge&logo=vercel)
+![GitHub Repository](https://img.shields.io/badge/GitHub-Hackerliongloi%2FNexusCode-black?style=for-the-badge&logo=github)
 ![Tech Stack](https://img.shields.io/badge/Stack-Next.js%2015%20%7C%20Prisma%20%7C%20Turso%20%7C%20Tailwind-blue?style=for-the-badge)
 
 A full-stack, end-to-end Competitive Programming and Contest Management ecosystem built with **Next.js**, **Prisma ORM**, **Turso (LibSQL)**, **NextAuth.js**, and **Tailwind CSS**.
 
 ---
 
-## 🌐 Live Deployment Links
+## 🌐 Live Deployment & Repository Links
 
-| Application | Role & Target Audience | Live Vercel Deployment Link |
+| Application / Resource | Description & Target Audience | Live Link |
 | :--- | :--- | :--- |
 | 🚀 **Nexus Code Platform** | Student & Contest Participant Portal | [https://cs-club-platform.vercel.app](https://cs-club-platform.vercel.app) |
 | 🛠️ **Nexus Code Organiser** | Admin & Contest Organiser Dashboard | [https://cs-club-organiser.vercel.app](https://cs-club-organiser.vercel.app) |
+| 📦 **GitHub Repository** | Source Code Repository | [https://github.com/Hackerliongloi/NexusCode.git](https://github.com/Hackerliongloi/NexusCode.git) |
 
 ---
 
@@ -72,8 +74,8 @@ nexus-code/
 
 ### 1. Clone & Navigate
 ```bash
-git clone <your-repo-url>
-cd CS
+git clone https://github.com/Hackerliongloi/NexusCode.git
+cd NexusCode
 ```
 
 ### 2. Setup Environment Variables

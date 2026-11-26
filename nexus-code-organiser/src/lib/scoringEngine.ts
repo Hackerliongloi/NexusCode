@@ -10,7 +10,7 @@ export const INITIAL_USERS: User[] = [
   { id: "u-6", name: "Rohan Gupta", email: "rohan@softwarewing.org", role: "PARTICIPANT" },
   { id: "u-7", name: "Dev Patel", email: "dev@softwarewing.org", role: "PARTICIPANT" },
   { id: "u-8", name: "Sneha Reddy", email: "sneha@softwarewing.org", role: "PARTICIPANT" },
-  { id: "u-org", name: "Software Wing Lead", email: "lead@softwarewing.org", role: "ORGANIZER" }
+  { id: "u-org", name: "Contest Organiser", email: "lead@softwarewing.org", role: "ORGANIZER" }
 ];
 
 const c1Start = "2026-08-26T00:00:00Z";

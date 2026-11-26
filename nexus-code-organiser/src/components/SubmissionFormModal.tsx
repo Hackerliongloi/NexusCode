@@ -22,7 +22,7 @@ export const SubmissionFormModal: React.FC<SubmissionFormModalProps> = ({
   const [status, setStatus] = useState<SubmissionStatus>("ACCEPTED");
   const [language, setLanguage] = useState("Python 3.11");
   const [sourceCode, setSourceCode] = useState(
-    `# Python 3 solution for Problem ${problemCode}\ndef solve():\n    print("Hello Software Wing!")\n\nsolve()`
+    `# Python 3 solution for Problem ${problemCode}\ndef solve():\n    print("Hello, Nexus Code!")\n\nsolve()`
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);

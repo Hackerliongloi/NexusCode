@@ -19,8 +19,7 @@ function decodeBase64(str: string | null | undefined): string | null {
 }
 
 export function isOutputMatching(stdout: string | null | undefined, expectedOutput: string | null | undefined): boolean {
-  if (!expectedOutput || expectedOutput.trim() === '') return true;
-  if (stdout === null || stdout === undefined) return false;
+  if (expectedOutput === null || expectedOutput === undefined) return true;
 
   const normalize = (str: string) =>
     str
@@ -30,7 +29,7 @@ export function isOutputMatching(stdout: string | null | undefined, expectedOutp
       .join('\n')
       .trim();
 
-  return normalize(stdout) === normalize(expectedOutput);
+  return normalize(stdout ?? "") === normalize(expectedOutput);
 }
 
 export async function submitToJudge0(

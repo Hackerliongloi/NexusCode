@@ -9,6 +9,8 @@ interface TestCaseItem {
   id?: string;
   input: string;
   expectedOutput: string;
+  explanation?: string | null;
+  custom?: boolean;
 }
 
 interface TestResultItem {
@@ -19,85 +21,31 @@ interface TestResultItem {
   passed: boolean;
 }
 
-const getBoilerplate = (lang: string) => {
-  if (lang === 'c++') {
-    return `#include <iostream>\nusing namespace std;\n\nvoid solve() {\n    // Write your solution here\n    \n}\n\nint main() {\n    ios_base::sync_with_stdio(false);\n    cin.tie(NULL);\n    int t = 1;\n    if (cin >> t) {\n        while (t--) {\n            solve();\n        }\n    }\n    return 0;\n}`;
-  }
-  if (lang === 'c') {
-    return `#include <stdio.h>\n\nvoid solve() {\n    // Write your solution here\n    \n}\n\nint main() {\n    int t = 1;\n    if (scanf("%d", &t) == 1) {\n        while (t--) {\n            solve();\n        }\n    }\n    return 0;\n}`;
-  }
-  if (lang === 'python') {
-    return `import sys\n\ndef solve():\n    # Write your solution here\n    pass\n\nif __name__ == "__main__":\n    solve()`;
-  }
-  if (lang === 'java') {
-    return `import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        if (sc.hasNextInt()) {\n            int t = sc.nextInt();\n            while (t-- > 0) {\n                // Write your solution here\n                \n            }\n        }\n    }\n}`;
-  }
-  return '';
-};
+const STARTER_CODE = {
+  'c++': `#include <iostream>
 
-interface ProblemExample {
-  input: string;
-  output: string;
-  explanation: string;
+int main() {
+
+    return 0;
 }
+`,
+  c: `#include <stdio.h>
 
-const getProblemExamples = (probCode: string): ProblemExample[] => {
-  if (probCode === 'A') {
-    return [
-      {
-        input: '3\n1 2 3',
-        output: '2',
-        explanation: 'Merge adjacent elements 1 and 2 to form [3, 3]. Now all elements in the array are equal to 3. Total operations required = 2.'
-      },
-      {
-        input: '4\n2 2 2 2',
-        output: '0',
-        explanation: 'All 4 elements in the array are already equal to 2, so 0 operations are required.'
-      },
-      {
-        input: '5\n1 1 1 1 1',
-        output: '0',
-        explanation: 'All 5 elements are equal to 1. 0 operations required.'
-      }
-    ];
-  }
-  if (probCode === 'B') {
-    return [
-      {
-        input: '3\n1 2 3',
-        output: '2',
-        explanation: 'Traversal path from room 1 to room 3 via room 2 takes 2 steps.'
-      },
-      {
-        input: '4\n1 2 3 4',
-        output: '3',
-        explanation: 'Traversal path 1 -> 2 -> 3 -> 4 requires 3 edge transitions.'
-      },
-      {
-        input: '2\n5 5',
-        output: '1',
-        explanation: 'Direct connection between identical nodes 5 to 5 requires 1 step.'
-      }
-    ];
-  }
-  return [
-    {
-      input: '3\n1 2 3',
-      output: '2',
-      explanation: 'Optimal solution takes 2 operations.'
-    },
-    {
-      input: '4\n2 2 2 2',
-      output: '0',
-      explanation: 'Array is already uniform.'
-    },
-    {
-      input: '5\n10 20 30 40 50',
-      output: '40',
-      explanation: 'Minimum total cost is 40.'
+int main(void) {
+
+    return 0;
+}
+`,
+  python: 'import sys\n\n',
+  java: `public class Main {
+    public static void main(String[] args) {
+
     }
-  ];
+}
+`,
 };
+
+type Language = keyof typeof STARTER_CODE;
 
 export default function WorkspacePage() {
   const params = useParams();
@@ -112,10 +60,14 @@ export default function WorkspacePage() {
   const [runningTests, setRunningTests] = useState(false);
   const [showEndModal, setShowEndModal] = useState(false);
   const [activeTab, setActiveTab] = useState<'problems' | 'submissions'>('problems');
-  const [selectedLanguage, setSelectedLanguage] = useState('c++');
-  const [code, setCode] = useState(() => getBoilerplate('c++'));
+  const [selectedLanguage, setSelectedLanguage] = useState<Language>('c++');
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [submissions, setSubmissions] = useState<any[]>([]);
   const [activeProblemId, setActiveProblemId] = useState<string | null>(null);
+  const draftKey = `${contestCode}:${activeProblemId}:${selectedLanguage}`;
+  const code = drafts[draftKey] ?? STARTER_CODE[selectedLanguage];
+  const [finishing, setFinishing] = useState(false);
+  const [finishError, setFinishError] = useState<string | null>(null);
 
   // Layout resizing state (Drag bars)
   const [leftWidth, setLeftWidth] = useState(42); // percentage
@@ -136,20 +88,6 @@ export default function WorkspacePage() {
 
   const workspaceRef = useRef<HTMLDivElement>(null);
   const rightPanelRef = useRef<HTMLDivElement>(null);
-
-  // Default sample test cases for problems if DB has none
-  const getDefaultTestCases = (probCode: string): TestCaseItem[] => {
-    if (probCode === 'A') {
-      return [
-        { input: '2\n3\n1 2 3\n4\n2 4 6 8', expectedOutput: '2\n6' },
-        { input: '1\n5\n10 20 30 40 50', expectedOutput: '40' }
-      ];
-    }
-    return [
-      { input: '1\n3\n1 2 3', expectedOutput: '2' },
-      { input: '2\n2\n5 5\n4\n1 2 3 4', expectedOutput: '1\n3' }
-    ];
-  };
 
   useEffect(() => {
     let endTimestamp: number;
@@ -185,37 +123,14 @@ export default function WorkspacePage() {
           }
           if (data.problems?.length > 0) {
             setActiveProblemId(data.problems[0].id);
-            const initialCases = data.problems[0].testCases?.length > 0
-              ? data.problems[0].testCases
-              : getDefaultTestCases(data.problems[0].code);
-            setTestCasesList(initialCases);
+            setTestCasesList(data.problems[0].testCases || []);
           }
 
-          let contestEndTimeMs = 0;
-          if (data.endTime) {
-            const e = new Date(data.endTime).getTime();
-            if (!isNaN(e)) contestEndTimeMs = e;
-          }
-
-          const stored = localStorage.getItem(`contest_end_${contestCode}`);
-          const storedMs = stored ? parseInt(stored, 10) : 0;
-
-          if (contestEndTimeMs > 0) {
-            // Strictly cap end timestamp to contest.endTime
-            endTimestamp = storedMs ? Math.min(storedMs, contestEndTimeMs) : contestEndTimeMs;
-          } else if (storedMs && storedMs > Date.now()) {
-            endTimestamp = storedMs;
-          } else {
-            let durationMs = 7200 * 1000;
-            if (data.startTime && data.endTime) {
-              const s = new Date(data.startTime).getTime();
-              const e = new Date(data.endTime).getTime();
-              if (!isNaN(s) && !isNaN(e) && e > s) {
-                durationMs = e - s;
-              }
-            }
-            endTimestamp = Date.now() + durationMs;
-          }
+          const contestDeadline = new Date(data.endTime).getTime();
+          const configuredDuration = (Number(data.durationMinutes) || 120) * 60_000;
+          endTimestamp = !isPreview && Number.isFinite(data.attemptEndsAt)
+            ? data.attemptEndsAt
+            : Math.min(Number.isFinite(contestDeadline) ? contestDeadline : Infinity, Date.now() + configuredDuration);
           localStorage.setItem(`contest_end_${contestCode}`, endTimestamp.toString());
           const remaining = Math.max(0, Math.floor((endTimestamp - Date.now()) / 1000));
           setTimeLeft(remaining);
@@ -252,10 +167,7 @@ export default function WorkspacePage() {
   // Handle problem change
   const handleSelectProblem = (prob: any) => {
     setActiveProblemId(prob.id);
-    const cases = prob.testCases?.length > 0
-      ? prob.testCases
-      : getDefaultTestCases(prob.code);
-    setTestCasesList(cases);
+    setTestCasesList(prob.testCases || []);
     setSelectedCaseIdx(0);
     setTestResults(null);
   };
@@ -325,13 +237,11 @@ export default function WorkspacePage() {
   };
 
   const handleLanguageChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const lang = e.target.value;
-    setSelectedLanguage(lang);
-    setCode(getBoilerplate(lang));
+    setSelectedLanguage(e.target.value as Language);
   };
 
   const handleRunTests = async () => {
-    if (!activeProblemId) return;
+    if (!activeProblemId || testCasesList.length === 0) return;
     setRunningTests(true);
     setShowConsole(true);
     setActiveBottomTab('testresult');
@@ -346,12 +256,14 @@ export default function WorkspacePage() {
               language: selectedLanguage,
               sourceCode: code,
               input: tc.input,
-              expectedOutput: tc.expectedOutput,
+              expectedOutput: tc.custom ? undefined : tc.expectedOutput,
               timeLimit: activeProblem?.timeLimit,
               memoryLimit: activeProblem?.memoryLimit
             })
           });
-          return await res.json();
+          const result = await res.json();
+          if (!res.ok) throw new Error(result.error || 'The judge could not run the test case.');
+          return result;
         })
       );
       setTestResults(results);
@@ -370,7 +282,7 @@ export default function WorkspacePage() {
   };
 
   const handleSubmit = async () => {
-    if (!activeProblemId) return;
+    if (!activeProblemId || timeLeft <= 0) return;
     setSubmitting(true);
     try {
       const res = await fetch(`/api/contest/${contestCode}/submit`, {
@@ -399,6 +311,7 @@ export default function WorkspacePage() {
       setActiveTab('submissions');
     } catch (e: any) {
       console.error('Submission error:', e);
+      alert('Could not submit your code. Please try again.');
     }
     setSubmitting(false);
   };
@@ -415,9 +328,35 @@ export default function WorkspacePage() {
   const handleAddTestCase = () => {
     setTestCasesList(prev => [
       ...prev,
-      { input: '', expectedOutput: '' }
+      { input: '', expectedOutput: '', custom: true }
     ]);
     setSelectedCaseIdx(testCasesList.length);
+  };
+
+  const finishContest = async () => {
+    setFinishing(true);
+    setFinishError(null);
+    try {
+      const res = await fetch(`/api/contest/${contestCode}/finish`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: (session?.user as { id?: string } | undefined)?.id,
+          userEmail: session?.user?.email,
+          name: session?.user?.name,
+        }),
+      });
+      if (!res.ok) {
+        const result = await res.json();
+        throw new Error(result.error || 'Failed to end the contest');
+      }
+      localStorage.setItem(`contest_ended_${contestCode}`, 'true');
+      localStorage.removeItem(`contest_end_${contestCode}`);
+      router.push(`/?completed=${encodeURIComponent(contestCode)}`);
+    } catch (error) {
+      setFinishError(error instanceof Error ? error.message : 'Failed to end the contest. Please try again.');
+      setFinishing(false);
+    }
   };
 
   if (loading) return (
@@ -446,142 +385,70 @@ export default function WorkspacePage() {
 
   return (
     <div
-      className="h-screen flex flex-col bg-bg-base text-text-primary select-none"
+      className="contest-shell"
       style={{
-        height: '100vh',
-        display: 'flex',
-        flexDirection: 'column',
-        backgroundColor: '#0f111a',
-        color: '#f8f9fa',
         userSelect: (isDraggingHoriz || isDraggingVert) ? 'none' : 'auto',
         overflow: 'hidden'
       }}
     >
-      {/* HEADER */}
-      <header
-        className="px-5 py-2.5 bg-surface-raised border-b border-border flex justify-between items-center z-10 shrink-0"
-        style={{
-          padding: '0.65rem 1.25rem',
-          backgroundColor: '#181b29',
-          borderBottom: '1px solid rgba(255,255,255,0.1)',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexShrink: 0,
-          zIndex: 10
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-          <NexusLogo size={28} fontSize="1.1rem" />
-          <div style={{ height: '18px', width: '1px', backgroundColor: 'rgba(255,255,255,0.15)' }} />
-          <h1 style={{ fontSize: '1.05rem', fontWeight: 600, margin: 0, lineHeight: 1 }}>
-            <span className="gradient-text">{contest.name}</span>
-          </h1>
-          <span className="mono" style={{ padding: '2px 8px', backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: '4px', fontSize: '0.8rem', border: '1px solid rgba(255,255,255,0.1)' }}>
-            {contest.code}
-          </span>
+      <header className="contest-toolbar">
+        <div className="contest-identity">
+          <NexusLogo size={29} showText={false} />
+          <div>
+            <h1>{contest.name}</h1>
+            <span className="mono">{contest.code}</span>
+          </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1.75rem' }}>
-          <div className="mono" style={{ fontWeight: 600, fontSize: '1.1rem', color: timeLeft < 300 ? '#ef4444' : '#f8f9fa' }}>
-            ⏱ {formatTime(timeLeft)}
-          </div>
-          <button
-            className="btn-secondary"
-            style={{ padding: '4px 12px', fontSize: '0.8rem', color: '#ef4444', borderColor: '#ef4444', cursor: 'pointer' }}
-            onClick={() => setShowEndModal(true)}
-          >
-            End Contest
-          </button>
+        <nav className="contest-problems" aria-label="Contest problems">
+          {contest.problems.map((problem: { id: string; code: string; name: string }) => {
+            const attempts = submissions.filter((submission) => submission.problemId === problem.id);
+            const accepted = attempts.some((submission) => submission.verdict === 'Accepted');
+            const score = attempts.reduce((best, submission) => Math.max(best, submission.score || 0), 0);
+            const selected = problem.id === activeProblemId;
+
+            return (
+              <button key={problem.id} type="button" aria-pressed={selected} disabled={runningTests || submitting}
+                aria-label={`Problem ${problem.code}, ${problem.name}${accepted ? ', accepted' : score ? `, ${score} points` : ''}`}
+                data-verdict={accepted ? 'accepted' : score ? 'partial' : undefined}
+                onClick={() => {
+                  handleSelectProblem(problem);
+                  setActiveTab('problems');
+                }}>
+                {problem.code}
+                {accepted && <span aria-hidden="true">✓</span>}
+                {!accepted && score > 0 && <span aria-hidden="true">{score}p</span>}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="contest-session">
+          <time className="mono contest-countdown" data-urgent={timeLeft < 300} aria-label="Time remaining">
+            {formatTime(timeLeft)}
+          </time>
+          <button className="contest-end" onClick={() => { setFinishError(null); setShowEndModal(true); }}>End contest</button>
         </div>
       </header>
 
-      {/* MAIN WORKSPACE */}
-      <div ref={workspaceRef} style={{ display: 'flex', flex: 1, overflow: 'hidden', position: 'relative', height: 'calc(100vh - 50px)' }}>
-
-        {/* LEFT PANEL */}
-        <div
-          style={{ width: `${leftWidth}%`, display: 'flex', flexDirection: 'column', backgroundColor: '#141722', overflow: 'hidden', borderRight: '1px solid #222636' }}
-        >
-          {/* Tab Bar */}
-          <div style={{ display: 'flex', borderBottom: '1px solid #222636', backgroundColor: '#181b29', flexShrink: 0 }}>
-            <button
-              style={{
-                flex: 1,
-                padding: '10px',
-                fontSize: '0.875rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-                backgroundColor: activeTab === 'problems' ? 'rgba(255,255,255,0.06)' : 'transparent',
-                color: activeTab === 'problems' ? '#6366f1' : '#a0a5b8',
-                borderBottom: activeTab === 'problems' ? '2px solid #6366f1' : '2px solid transparent'
-              }}
-              onClick={() => setActiveTab('problems')}
-            >
-              Problem Statement
-            </button>
-            <button
-              style={{
-                flex: 1,
-                padding: '10px',
-                fontSize: '0.875rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-                backgroundColor: activeTab === 'submissions' ? 'rgba(255,255,255,0.06)' : 'transparent',
-                color: activeTab === 'submissions' ? '#6366f1' : '#a0a5b8',
-                borderBottom: activeTab === 'submissions' ? '2px solid #6366f1' : '2px solid transparent'
-              }}
-              onClick={() => setActiveTab('submissions')}
-            >
-              My Submissions ({submissions.length})
+      <div ref={workspaceRef} className="contest-workspace">
+        <section className="contest-statement" style={{ width: `${leftWidth}%` }} aria-label="Problem and submissions">
+          <div className="contest-tabs" aria-label="Workspace view">
+            <button aria-pressed={activeTab === 'problems'} onClick={() => setActiveTab('problems')}>Problem statement</button>
+            <button aria-pressed={activeTab === 'submissions'} onClick={() => setActiveTab('submissions')}>
+              Submissions <span>{submissions.length}</span>
             </button>
           </div>
-          
+
           <div style={{ flex: 1, overflowY: 'auto', padding: '1.25rem' }}>
             {activeTab === 'problems' ? (
               <div className="animate-fade-in">
-                {/* Problem Selector Pills */}
-                <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.25rem', flexWrap: 'wrap' }}>
-                  {contest.problems.map((p: any) => {
-                    const pSubs = submissions.filter((s: any) => s.problemId === p.id);
-                    const isAccepted = pSubs.some((s: any) => s.verdict === 'Accepted');
-                    const maxPScore = pSubs.reduce((max: number, s: any) => Math.max(max, s.score || 0), 0);
-                    const isPartial = !isAccepted && maxPScore > 0;
-                    const isSelected = p.id === activeProblemId;
-
-                    return (
-                      <button
-                        key={p.id}
-                        onClick={() => handleSelectProblem(p)}
-                        style={{
-                          padding: '6px 14px',
-                          borderRadius: '6px',
-                          fontWeight: 600,
-                          fontSize: '0.875rem',
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          backgroundColor: isSelected ? '#6366f1' : isAccepted ? 'rgba(16, 185, 129, 0.2)' : isPartial ? 'rgba(245, 158, 11, 0.2)' : '#222636',
-                          color: '#ffffff',
-                          border: isSelected ? '1px solid #6366f1' : isAccepted ? '1px solid #10b981' : isPartial ? '1px solid #f59e0b' : '1px solid #2a2f42'
-                        }}
-                        title={`${p.code}: ${p.name} - Highest Score: ${maxPScore}/${p.maxScore || p.score || 100} pts`}
-                      >
-                        <span>{p.code}</span>
-                        {isAccepted && <span style={{ color: '#10b981', fontSize: '0.75rem' }}>✓</span>}
-                        {isPartial && <span style={{ color: '#f59e0b', fontSize: '0.7rem' }}>{maxPScore}p</span>}
-                      </button>
-                    );
-                  })}
-                </div>
-                
                 {activeProblem && (
                   <>
-                    <h2 style={{ fontSize: '1.35rem', marginBottom: '0.5rem', fontWeight: 600, color: '#f8f9fa' }}>{activeProblem.code}. {activeProblem.name}</h2>
-                    <div className="mono" style={{ display: 'flex', gap: '1rem', color: '#a0a5b8', fontSize: '0.8rem', marginBottom: '1.25rem' }}>
-                      <span style={{ backgroundColor: '#222636', padding: '2px 8px', borderRadius: '4px' }}>Time Limit: {activeProblem.timeLimit}s</span>
-                      <span style={{ backgroundColor: '#222636', padding: '2px 8px', borderRadius: '4px' }}>Memory Limit: {activeProblem.memoryLimit}MB</span>
+                    <h2 style={{ fontSize: '1.35rem', marginBottom: '0.5rem', fontWeight: 600, color: '#f2f3eb' }}>{activeProblem.code}. {activeProblem.name}</h2>
+                    <div className="mono" style={{ display: 'flex', gap: '1rem', color: '#bbc4b8', fontSize: '0.8rem', marginBottom: '1.25rem' }}>
+                      <span style={{ backgroundColor: '#303a31', padding: '2px 8px', borderRadius: '4px' }}>Time Limit: {activeProblem.timeLimit}s</span>
+                      <span style={{ backgroundColor: '#303a31', padding: '2px 8px', borderRadius: '4px' }}>Memory Limit: {activeProblem.memoryLimit}MB</span>
                     </div>
 
                     <div style={{ color: '#d0d0d5', lineHeight: 1.7, fontSize: '0.925rem' }}>
@@ -592,29 +459,29 @@ export default function WorkspacePage() {
 
                     {/* EXAMPLES */}
                     <div style={{ marginTop: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                      {getProblemExamples(activeProblem.code).map((example, idx) => (
-                        <div key={idx} style={{ backgroundColor: '#181b29', border: '1px solid #2a2f42', borderRadius: '8px', padding: '1rem' }}>
-                          <div style={{ fontWeight: 600, fontSize: '0.875rem', color: '#f472b6', marginBottom: '0.5rem' }}>
+                      {(activeProblem.testCases as TestCaseItem[]).map((example, idx) => (
+                        <div key={idx} style={{ backgroundColor: '#252d26', border: '1px solid #384439', borderRadius: '8px', padding: '1rem' }}>
+                          <div style={{ fontWeight: 600, fontSize: '0.875rem', color: '#d6e3a3', marginBottom: '0.5rem' }}>
                             Example {idx + 1}:
                           </div>
 
                           <div style={{ marginBottom: '0.5rem' }}>
-                            <span style={{ fontSize: '0.78rem', color: '#6c7289', fontWeight: 600 }}>Input:</span>
-                            <pre className="mono" style={{ backgroundColor: '#1e1e1e', padding: '6px 10px', borderRadius: '4px', marginTop: '4px', color: '#38bdf8', fontSize: '0.825rem', whiteSpace: 'pre-wrap', border: '1px solid rgba(255,255,255,0.06)' }}>
+                            <span style={{ fontSize: '0.78rem', color: '#a0ad9e', fontWeight: 600 }}>Input:</span>
+                            <pre className="mono" style={{ backgroundColor: '#1b201c', padding: '6px 10px', borderRadius: '4px', marginTop: '4px', color: '#a5d8e0', fontSize: '0.825rem', whiteSpace: 'pre-wrap', border: '1px solid rgba(255,255,255,0.06)' }}>
                               {example.input}
                             </pre>
                           </div>
 
                           <div style={{ marginBottom: '0.5rem' }}>
-                            <span style={{ fontSize: '0.78rem', color: '#6c7289', fontWeight: 600 }}>Output:</span>
-                            <pre className="mono" style={{ backgroundColor: '#1e1e1e', padding: '6px 10px', borderRadius: '4px', marginTop: '4px', color: '#a3e635', fontSize: '0.825rem', whiteSpace: 'pre-wrap', border: '1px solid rgba(255,255,255,0.06)' }}>
-                              {example.output}
+                            <span style={{ fontSize: '0.78rem', color: '#a0ad9e', fontWeight: 600 }}>Output:</span>
+                            <pre className="mono" style={{ backgroundColor: '#1b201c', padding: '6px 10px', borderRadius: '4px', marginTop: '4px', color: '#c5e38a', fontSize: '0.825rem', whiteSpace: 'pre-wrap', border: '1px solid rgba(255,255,255,0.06)' }}>
+                              {example.expectedOutput}
                             </pre>
                           </div>
 
                           {example.explanation && (
                             <div>
-                              <span style={{ fontSize: '0.78rem', color: '#6c7289', fontWeight: 600 }}>Explanation:</span>
+                              <span style={{ fontSize: '0.78rem', color: '#a0ad9e', fontWeight: 600 }}>Explanation:</span>
                               <div style={{ fontSize: '0.825rem', color: '#d0d0d5', marginTop: '4px', lineHeight: 1.5 }}>
                                 {example.explanation}
                               </div>
@@ -631,18 +498,18 @@ export default function WorkspacePage() {
                 <h3 style={{ marginBottom: '1rem', fontSize: '1rem', fontWeight: 600 }}>Submission History</h3>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
                   {submissions.length === 0 ? (
-                    <div style={{ color: '#a0a5b8', fontSize: '0.85rem', padding: '2rem 0', textAlign: 'center' }}>
+                    <div style={{ color: '#bbc4b8', fontSize: '0.85rem', padding: '2rem 0', textAlign: 'center' }}>
                       No submissions yet. Submit your code to view evaluation results.
                     </div>
                   ) : (
                     submissions.map((sub, i) => (
-                      <div key={sub.id || i} style={{ padding: '12px 16px', backgroundColor: '#222636', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.1)' }}>
+                      <div key={sub.id || i} style={{ padding: '12px 16px', backgroundColor: '#303a31', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.1)' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                           <div>
                             <div style={{ fontWeight: 600, fontSize: '0.9rem', marginBottom: '2px' }}>
                               Problem {contest.problems.find((p: any) => p.id === sub.problemId)?.code || sub.problemCode}
                             </div>
-                            <div style={{ fontSize: '0.78rem', color: '#a0a5b8' }}>
+                            <div style={{ fontSize: '0.78rem', color: '#bbc4b8' }}>
                               {new Date(sub.timestamp).toLocaleTimeString()} &bull; {sub.language?.toUpperCase()}
                             </div>
                           </div>
@@ -656,15 +523,15 @@ export default function WorkspacePage() {
                             >
                               {sub.verdict} ({sub.score}/{sub.maxScore || 100})
                             </div>
-                            <div style={{ fontSize: '0.78rem', color: '#a0a5b8' }}>Passed {sub.passedCases}/{sub.totalCases || '?'} cases</div>
+                            <div style={{ fontSize: '0.78rem', color: '#bbc4b8' }}>Passed {sub.passedCases}/{sub.totalCases || '?'} cases</div>
                           </div>
                         </div>
                         {sub.sourceCode && (
                           <details style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-                            <summary style={{ cursor: 'pointer', fontSize: '0.8rem', color: '#6366f1', fontWeight: 600, userSelect: 'none' }}>
-                              📜 Submitted Code ({sub.language?.toUpperCase() || 'CODE'})
+                            <summary style={{ cursor: 'pointer', fontSize: '0.8rem', color: '#c6e573', fontWeight: 600, userSelect: 'none' }}>
+                              Submitted code ({sub.language?.toUpperCase() || 'CODE'})
                             </summary>
-                            <pre className="mono" style={{ backgroundColor: '#1e1e1e', padding: '10px', borderRadius: '6px', marginTop: '8px', fontSize: '0.825rem', overflowX: 'auto', border: '1px solid #2a2f42', color: '#38bdf8', whiteSpace: 'pre-wrap' }}>
+                            <pre className="mono" style={{ backgroundColor: '#1b201c', padding: '10px', borderRadius: '6px', marginTop: '8px', fontSize: '0.825rem', overflowX: 'auto', border: '1px solid #384439', color: '#a5d8e0', whiteSpace: 'pre-wrap' }}>
                               {sub.sourceCode}
                             </pre>
                           </details>
@@ -676,14 +543,15 @@ export default function WorkspacePage() {
               </div>
             )}
           </div>
-        </div>
+        </section>
 
         {/* HORIZONTAL DRAG BAR */}
         <div
+          className="contest-resize"
           onMouseDown={handleHorizMouseDown}
           style={{
             width: '6px',
-            backgroundColor: isDraggingHoriz ? '#6366f1' : '#222636',
+            backgroundColor: isDraggingHoriz ? '#c6e573' : '#303a31',
             cursor: 'col-resize',
             userSelect: 'none',
             flexShrink: 0,
@@ -698,16 +566,19 @@ export default function WorkspacePage() {
         </div>
 
         {/* RIGHT PANEL */}
-        <div ref={rightPanelRef} style={{ flex: 1, display: 'flex', flexDirection: 'column', backgroundColor: '#1e1e1e', overflow: 'hidden', position: 'relative' }}>
+        <section ref={rightPanelRef} className="contest-editor" aria-label="Code editor and test results">
 
           {/* EDITOR TOOLBAR */}
-          <div style={{ padding: '8px 16px', backgroundColor: '#252526', borderBottom: '1px solid #282d3f', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
+          <div className="contest-editor-toolbar">
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <span style={{ fontSize: '0.8rem', color: '#6c7289' }}>Language:</span>
+              <label htmlFor="contest-language" className="contest-language-label">Language</label>
               <select
+                id="contest-language"
+                aria-label="Language"
                 className="mono"
-                style={{ backgroundColor: '#333338', color: '#ffffff', border: '1px solid #4f46e5', borderRadius: '4px', padding: '4px 10px', fontSize: '0.825rem', cursor: 'pointer', outline: 'none' }}
+                style={{ backgroundColor: '#303a31', color: '#ffffff', border: '1px solid #7b9748', borderRadius: '4px', padding: '4px 10px', fontSize: '0.825rem', cursor: 'pointer', outline: 'none' }}
                 value={selectedLanguage}
+                disabled={runningTests || submitting}
                 onChange={handleLanguageChange}
               >
                 <option value="c++">C++ (GCC)</option>
@@ -720,46 +591,60 @@ export default function WorkspacePage() {
             <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
               <button
                 className="btn-secondary"
-                style={{ padding: '4px 12px', backgroundColor: '#333338', borderColor: '#555555', fontSize: '0.825rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
+                style={{ padding: '4px 12px', backgroundColor: '#303a31', borderColor: '#555555', fontSize: '0.825rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
                 onClick={handleRunTests}
-                disabled={runningTests}
+                disabled={runningTests || testCasesList.length === 0}
               >
-                {runningTests ? '⚡ Running...' : '▶ Run Tests'}
+                {runningTests ? 'Running…' : 'Run tests'}
               </button>
               <button
                 className="btn-primary"
                 style={{ padding: '4px 14px', fontSize: '0.825rem', cursor: 'pointer' }}
                 onClick={handleSubmit}
-                disabled={submitting}
+                disabled={submitting || timeLeft <= 0}
               >
-                {submitting ? '⚡ Evaluating...' : '⬆ Submit Code'}
+                {submitting ? 'Evaluating…' : 'Submit code'}
               </button>
             </div>
           </div>
 
           {/* MONACO EDITOR */}
-          <div style={{ flex: 1, position: 'relative', overflow: 'hidden', pointerEvents: (isDraggingHoriz || isDraggingVert) ? 'none' : 'auto' }}>
-            <Editor
-              height="100%"
-              language={getMonacoLang(selectedLanguage)}
-              theme="vs-dark"
-              value={code}
-              onChange={(value) => setCode(value || '')}
-              options={{
-                autoClosingBrackets: 'always',
-                autoClosingQuotes: 'always',
-                autoClosingOvertype: 'always',
-                suggestOnTriggerCharacters: true,
-                quickSuggestions: { other: true, comments: true, strings: true },
-                snippetSuggestions: 'inline',
-                fontSize: 14,
-                tabSize: 4,
-                minimap: { enabled: false },
-                scrollBeyondLastLine: false,
-                automaticLayout: true,
-                padding: { top: 12, bottom: 12 }
-              }}
-            />
+          <div className="contest-source" style={{ pointerEvents: (isDraggingHoriz || isDraggingVert) ? 'none' : 'auto' }}>
+            <div className="contest-source-frame">
+              <Editor
+                height="100%"
+                language={getMonacoLang(selectedLanguage)}
+                beforeMount={(monaco) => monaco.editor.defineTheme('nexus-editor', {
+                  base: 'vs-dark',
+                  inherit: true,
+                  rules: [],
+                  colors: {
+                    'editor.background': '#1b201c',
+                    'editorLineNumber.foreground': '#899786',
+                    'editorLineNumber.activeForeground': '#d8e2d4',
+                    'editor.lineHighlightBackground': '#262f27',
+                    'editor.selectionBackground': '#40513a',
+                  },
+                })}
+                theme="nexus-editor"
+                value={code}
+                onChange={(value) => setDrafts((previous) => ({ ...previous, [draftKey]: value ?? '' }))}
+                options={{
+                  autoClosingBrackets: 'always',
+                  autoClosingQuotes: 'always',
+                  autoClosingOvertype: 'always',
+                  suggestOnTriggerCharacters: true,
+                  quickSuggestions: { other: true, comments: true, strings: true },
+                  snippetSuggestions: 'inline',
+                  fontSize: 14,
+                  tabSize: 4,
+                  minimap: { enabled: false },
+                  scrollBeyondLastLine: false,
+                  automaticLayout: true,
+                  padding: { top: 12, bottom: 12 }
+                }}
+              />
+            </div>
           </div>
 
           {/* VERTICAL DRAG BAR */}
@@ -768,7 +653,7 @@ export default function WorkspacePage() {
               onMouseDown={handleVertMouseDown}
               style={{
                 height: '6px',
-                backgroundColor: isDraggingVert ? '#6366f1' : '#2c2c34',
+                backgroundColor: isDraggingVert ? '#c6e573' : '#323d33',
                 cursor: 'row-resize',
                 userSelect: 'none',
                 display: 'flex',
@@ -787,15 +672,15 @@ export default function WorkspacePage() {
             <div
               style={{
                 height: `${bottomHeight}px`,
-                backgroundColor: '#18181c',
-                borderTop: '1px solid #282d3f',
+                backgroundColor: '#212921',
+                borderTop: '1px solid #374137',
                 display: 'flex',
                 flexDirection: 'column',
                 overflow: 'hidden'
               }}
             >
               {/* Console Tab Bar */}
-              <div style={{ padding: '0 1rem', backgroundColor: '#181b29', borderBottom: '1px solid #282d3f', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
+              <div style={{ padding: '0 1rem', backgroundColor: '#252d26', borderBottom: '1px solid #374137', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
                 <div style={{ display: 'flex', gap: '4px' }}>
                   <button
                     onClick={() => setActiveBottomTab('testcase')}
@@ -807,12 +692,12 @@ export default function WorkspacePage() {
                       display: 'flex',
                       alignItems: 'center',
                       gap: '6px',
-                      backgroundColor: activeBottomTab === 'testcase' ? '#141722' : 'transparent',
-                      color: activeBottomTab === 'testcase' ? '#6366f1' : '#a0a5b8',
-                      borderBottom: activeBottomTab === 'testcase' ? '2px solid #6366f1' : '2px solid transparent'
+                      backgroundColor: activeBottomTab === 'testcase' ? '#1e2420' : 'transparent',
+                      color: activeBottomTab === 'testcase' ? '#c6e573' : '#bbc4b8',
+                      borderBottom: activeBottomTab === 'testcase' ? '2px solid #c6e573' : '2px solid transparent'
                     }}
                   >
-                    📝 Testcase
+                    Test cases
                   </button>
                   <button
                     onClick={() => setActiveBottomTab('testresult')}
@@ -824,12 +709,12 @@ export default function WorkspacePage() {
                       display: 'flex',
                       alignItems: 'center',
                       gap: '6px',
-                      backgroundColor: activeBottomTab === 'testresult' ? '#141722' : 'transparent',
-                      color: activeBottomTab === 'testresult' ? '#6366f1' : '#a0a5b8',
-                      borderBottom: activeBottomTab === 'testresult' ? '2px solid #6366f1' : '2px solid transparent'
+                      backgroundColor: activeBottomTab === 'testresult' ? '#1e2420' : 'transparent',
+                      color: activeBottomTab === 'testresult' ? '#c6e573' : '#bbc4b8',
+                      borderBottom: activeBottomTab === 'testresult' ? '2px solid #c6e573' : '2px solid transparent'
                     }}
                   >
-                    📊 Test Result
+                    Results
                     {testResults && (
                       <span style={{ width: '8px', height: '8px', borderRadius: '50%', display: 'inline-block', backgroundColor: allPassed ? '#10b981' : '#ef4444' }} />
                     )}
@@ -837,11 +722,11 @@ export default function WorkspacePage() {
                 </div>
 
                 <button
-                  style={{ backgroundColor: 'transparent', border: 'none', color: '#a0a5b8', cursor: 'pointer', fontSize: '0.8rem', padding: '4px 8px' }}
+                  style={{ backgroundColor: 'transparent', border: 'none', color: '#bbc4b8', cursor: 'pointer', fontSize: '0.8rem', padding: '4px 8px' }}
                   onClick={() => setShowConsole(false)}
                   title="Minimize Console"
                 >
-                  ✖ Close
+                  Hide console
                 </button>
               </div>
 
@@ -863,34 +748,41 @@ export default function WorkspacePage() {
                             fontSize: '0.8rem',
                             fontWeight: 600,
                             cursor: 'pointer',
-                            backgroundColor: selectedCaseIdx === idx ? '#2a2f42' : '#1f2333',
-                            color: selectedCaseIdx === idx ? '#ffffff' : '#a0a5b8',
-                            border: selectedCaseIdx === idx ? '1px solid #6366f1' : '1px solid #282d3f'
+                            backgroundColor: selectedCaseIdx === idx ? '#384439' : '#1f2333',
+                            color: selectedCaseIdx === idx ? '#ffffff' : '#bbc4b8',
+                            border: selectedCaseIdx === idx ? '1px solid #c6e573' : '1px solid #374137'
                           }}
                         >
                           Case {idx + 1}
                         </button>
                       ))}
+                      {activeProblemId && <button className="btn-secondary !px-3 !py-1 text-xs" onClick={handleAddTestCase}>Add custom input</button>}
                     </div>
 
-                    {/* Input / Output Fields (Read-Only) */}
+                    {testCasesList.length === 0 && <p className="text-text-secondary text-sm">No sample cases. Add custom input to run your code.</p>}
                     {testCasesList[selectedCaseIdx] && (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
                         <div>
-                          <label style={{ fontSize: '0.75rem', color: '#a0a5b8', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px', display: 'block', fontWeight: 600 }} className="mono">
+                          <label style={{ fontSize: '0.75rem', color: '#bbc4b8', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px', display: 'block', fontWeight: 600 }} className="mono">
                             INPUT:
                           </label>
-                          <pre className="mono" style={{ backgroundColor: '#090a10', color: '#38bdf8', padding: '10px 12px', borderRadius: '8px', fontSize: '0.85rem', border: '1px solid #222636', whiteSpace: 'pre-wrap', margin: 0 }}>
-                            {testCasesList[selectedCaseIdx].input || '(No input)'}
-                          </pre>
+                          {testCasesList[selectedCaseIdx].custom ? (
+                            <textarea aria-label="Custom input" className="input-field mono" rows={3}
+                              value={testCasesList[selectedCaseIdx].input}
+                              onChange={(event) => handleUpdateTestCaseInput(selectedCaseIdx, event.target.value)} />
+                          ) : (
+                            <pre className="mono" style={{ backgroundColor: '#171c18', color: '#a5d8e0', padding: '10px 12px', borderRadius: '8px', fontSize: '0.85rem', border: '1px solid #303a31', whiteSpace: 'pre-wrap', margin: 0 }}>
+                              {testCasesList[selectedCaseIdx].input || '(No input)'}
+                            </pre>
+                          )}
                         </div>
 
                         {testCasesList[selectedCaseIdx].expectedOutput && (
                           <div>
-                            <label style={{ fontSize: '0.75rem', color: '#a0a5b8', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px', display: 'block', fontWeight: 600 }} className="mono">
+                            <label style={{ fontSize: '0.75rem', color: '#bbc4b8', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px', display: 'block', fontWeight: 600 }} className="mono">
                               EXPECTED OUTPUT:
                             </label>
-                            <pre className="mono" style={{ backgroundColor: '#090a10', color: '#a3e635', padding: '10px 12px', borderRadius: '8px', fontSize: '0.85rem', border: '1px solid #222636', whiteSpace: 'pre-wrap', margin: 0 }}>
+                            <pre className="mono" style={{ backgroundColor: '#171c18', color: '#c5e38a', padding: '10px 12px', borderRadius: '8px', fontSize: '0.85rem', border: '1px solid #303a31', whiteSpace: 'pre-wrap', margin: 0 }}>
                               {testCasesList[selectedCaseIdx].expectedOutput}
                             </pre>
                           </div>
@@ -904,8 +796,8 @@ export default function WorkspacePage() {
                 {activeBottomTab === 'testresult' && (
                   <div>
                     {runningTests ? (
-                      <div style={{ color: '#a0a5b8', padding: '1rem 0', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        <div style={{ width: '16px', height: '16px', border: '2px solid #6366f1', borderTopColor: 'transparent', borderRadius: '50%' }} className="animate-spin" />
+                      <div style={{ color: '#bbc4b8', padding: '1rem 0', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                        <div style={{ width: '16px', height: '16px', border: '2px solid #c6e573', borderTopColor: 'transparent', borderRadius: '50%' }} className="animate-spin" />
                         Running test cases through Judge engine...
                       </div>
                     ) : testResults ? (
@@ -925,7 +817,7 @@ export default function WorkspacePage() {
                           >
                             {allPassed ? '✓ Accepted' : '✕ ' + (hasError?.status || 'Wrong Answer')}
                           </span>
-                          <span className="mono" style={{ color: '#a0a5b8', fontSize: '0.85rem' }}>
+                          <span className="mono" style={{ color: '#bbc4b8', fontSize: '0.85rem' }}>
                             Runtime: {maxTime}s
                           </span>
                         </div>
@@ -949,7 +841,7 @@ export default function WorkspacePage() {
                                   gap: '6px',
                                   backgroundColor: isSelected ? (res.passed ? 'rgba(16, 185, 129, 0.25)' : 'rgba(239, 68, 68, 0.25)') : '#1f2333',
                                   color: res.passed ? '#10b981' : '#ef4444',
-                                  border: isSelected ? (res.passed ? '1px solid #10b981' : '1px solid #ef4444') : '1px solid #282d3f'
+                                  border: isSelected ? (res.passed ? '1px solid #10b981' : '1px solid #ef4444') : '1px solid #374137'
                                 }}
                               >
                                 <span>{res.passed ? '✓' : '✕'}</span>
@@ -963,26 +855,26 @@ export default function WorkspacePage() {
                         {testResults[selectedResultIdx] && (
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
                             <div>
-                              <div className="mono" style={{ color: '#a0a5b8', fontSize: '0.75rem', marginBottom: '4px', fontWeight: 600, letterSpacing: '0.5px' }}>
+                              <div className="mono" style={{ color: '#bbc4b8', fontSize: '0.75rem', marginBottom: '4px', fontWeight: 600, letterSpacing: '0.5px' }}>
                                 INPUT:
                               </div>
-                              <pre className="mono" style={{ backgroundColor: '#090a10', padding: '10px 12px', borderRadius: '8px', color: '#38bdf8', fontSize: '0.85rem', border: '1px solid #222636', whiteSpace: 'pre-wrap', margin: 0 }}>
+                              <pre className="mono" style={{ backgroundColor: '#171c18', padding: '10px 12px', borderRadius: '8px', color: '#a5d8e0', fontSize: '0.85rem', border: '1px solid #303a31', whiteSpace: 'pre-wrap', margin: 0 }}>
                                 {testCasesList[selectedResultIdx]?.input || '(No input)'}
                               </pre>
                             </div>
 
                             <div>
-                              <div className="mono" style={{ color: '#a0a5b8', fontSize: '0.75rem', marginBottom: '4px', fontWeight: 600, letterSpacing: '0.5px' }}>
+                              <div className="mono" style={{ color: '#bbc4b8', fontSize: '0.75rem', marginBottom: '4px', fontWeight: 600, letterSpacing: '0.5px' }}>
                                 OUTPUT:
                               </div>
                               <pre className="mono" style={{
-                                backgroundColor: '#090a10',
+                                backgroundColor: '#171c18',
                                 padding: '10px 12px',
                                 borderRadius: '8px',
-                                color: testResults[selectedResultIdx].stdout ? '#f8f9fa' : '#a0a5b8',
+                                color: testResults[selectedResultIdx].stdout ? '#f2f3eb' : '#bbc4b8',
                                 fontStyle: testResults[selectedResultIdx].stdout ? 'normal' : 'italic',
                                 fontSize: '0.85rem',
-                                border: '1px solid #222636',
+                                border: '1px solid #303a31',
                                 whiteSpace: 'pre-wrap',
                                 margin: 0
                               }}>
@@ -992,10 +884,10 @@ export default function WorkspacePage() {
 
                             {testCasesList[selectedResultIdx]?.expectedOutput && (
                               <div>
-                                <div className="mono" style={{ color: '#a0a5b8', fontSize: '0.75rem', marginBottom: '4px', fontWeight: 600, letterSpacing: '0.5px' }}>
+                                <div className="mono" style={{ color: '#bbc4b8', fontSize: '0.75rem', marginBottom: '4px', fontWeight: 600, letterSpacing: '0.5px' }}>
                                   EXPECTED:
                                 </div>
-                                <pre className="mono" style={{ backgroundColor: '#090a10', padding: '10px 12px', borderRadius: '8px', color: '#a3e635', fontSize: '0.85rem', border: '1px solid #222636', whiteSpace: 'pre-wrap', margin: 0 }}>
+                                <pre className="mono" style={{ backgroundColor: '#171c18', padding: '10px 12px', borderRadius: '8px', color: '#c5e38a', fontSize: '0.85rem', border: '1px solid #303a31', whiteSpace: 'pre-wrap', margin: 0 }}>
                                   {testCasesList[selectedResultIdx].expectedOutput}
                                 </pre>
                               </div>
@@ -1015,8 +907,8 @@ export default function WorkspacePage() {
                         )}
                       </div>
                     ) : (
-                      <div style={{ color: '#6c7289', padding: '1rem 0', textAlign: 'center', fontSize: '0.875rem' }}>
-                        Click &ldquo;▶ Run Tests&rdquo; above to execute your solution against test cases.
+                      <div style={{ color: '#a0ad9e', padding: '1rem 0', textAlign: 'center', fontSize: '0.875rem' }}>
+                        Click &ldquo;Run tests&rdquo; above to execute your solution against test cases.
                       </div>
                     )}
                   </div>
@@ -1033,26 +925,26 @@ export default function WorkspacePage() {
                 onClick={() => setShowConsole(true)}
                 className="bg-transparent border-none text-accent text-[0.825rem] font-semibold cursor-pointer flex items-center gap-1.5 hover:text-accent-secondary transition-colors"
               >
-                ▲ Console / Testcases
+                Show test console
               </button>
             </div>
           )}
 
-        </div>
+        </section>
 
       </div>
 
       {/* END CONTEST MODAL */}
       {showEndModal && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-lg flex items-center justify-center z-[1000] p-4">
-          <div className="glass-panel animate-[fadeIn_0.4s_ease-out_forwards] w-full max-w-[540px] p-8 bg-[#18181f] border border-white/[0.15] rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.6)]">
+          <div className="glass-panel animate-[fadeIn_0.4s_ease-out_forwards] w-full max-w-[540px] p-8 bg-[#252d26] border border-white/[0.15] rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.6)]">
             {/* Header */}
             <div className="flex items-center gap-3 mb-3">
               <div className="w-10 h-10 rounded-full bg-danger/15 text-danger flex items-center justify-center text-xl font-bold shrink-0">
                 ⚠️
               </div>
               <div>
-                <h2 className="text-[1.35rem] text-white font-semibold">End Contest Confirmation</h2>
+                <h2 className="text-[1.35rem] text-white font-semibold">End contest?</h2>
                 <span className="text-[0.8rem] text-text-secondary">Contest Code: {contestCode}</span>
               </div>
             </div>
@@ -1122,6 +1014,7 @@ export default function WorkspacePage() {
               </div>
             </div>
 
+            {finishError && <p role="alert" className="mb-3 text-sm text-rose-300">{finishError}</p>}
             {/* Actions */}
             <div className="flex gap-3.5 justify-end">
               <button
@@ -1132,29 +1025,10 @@ export default function WorkspacePage() {
               </button>
               <button
                 className="btn-primary flex-1 !py-2.5 !px-4 text-[0.875rem] !bg-danger shadow-[0_4px_14px_0_rgba(239,68,68,0.4)] cursor-pointer hover:!bg-red-600 transition-colors"
-                onClick={async () => {
-                  const currentUserId = (session?.user as any)?.id || '';
-                  const currentUserEmail = session?.user?.email || '';
-                  const currentUserName = session?.user?.name || 'Participant';
-                  try {
-                    await fetch(`/api/contest/${contestCode}/finish`, {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({
-                        userId: currentUserId,
-                        userEmail: currentUserEmail,
-                        name: currentUserName
-                      })
-                    });
-                  } catch (err) {
-                    console.error('Error recording contest finish in DB:', err);
-                  }
-                  localStorage.setItem(`contest_ended_${contestCode}`, 'true');
-                  localStorage.removeItem(`contest_end_${contestCode}`);
-                  router.push(`/?completed=${contestCode}`);
-                }}
+                onClick={finishContest}
+                disabled={finishing}
               >
-                End Contest
+                {finishing ? 'Saving…' : 'End contest'}
               </button>
             </div>
           </div>

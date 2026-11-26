@@ -1,3 +1,4 @@
+import { checkContestAccess } from "@/lib/contestAccess";
 import { NextResponse } from "next/server";
 import { prisma } from "../../../lib/prisma";
 
@@ -7,12 +8,9 @@ export const revalidate = 0;
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
-    const contestId = searchParams.get("contestId");
-
-    if (!contestId) {
-      const users = await prisma.user.findMany();
-      return NextResponse.json(users);
-    }
+    const contestId = searchParams.get("contestId") ?? "";
+    const denied = await checkContestAccess(contestId);
+    if (denied) return denied;
 
     const participants = await prisma.contestParticipant.findMany({
       where: { contestId },
@@ -48,24 +46,22 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "contestId is required" }, { status: 400 });
     }
 
-    const participantName = (name || "Participant").trim();
-    const derivedEmail = email ? email.trim() : `${participantName.toLowerCase().replace(/[^a-z0-9]/g, "")}@softwarewing.org`;
-    const targetUserId = userId || `u-${participantName.toLowerCase().replace(/[^a-z0-9]/g, "")}`;
+    const denied = await checkContestAccess(contestId);
+    if (denied) return denied;
+    const participantName = typeof name === "string" && name.trim() ? name.trim() : "Participant";
+    const providedEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
+    const existingUser = userId ? await prisma.user.findUnique({ where: { id: userId } }) : null;
+    const derivedEmail = providedEmail || existingUser?.email ||
+      `${participantName.toLowerCase().replace(/[^a-z0-9]/g, "")}@softwarewing.org`;
 
-    // Upsert user in database
     const user = await prisma.user.upsert({
-      where: { id: targetUserId },
-      update: { name: participantName, email: derivedEmail },
-      create: {
-        id: targetUserId,
-        name: participantName,
-        email: derivedEmail,
-        role: "PARTICIPANT",
-      },
+      where: { email: derivedEmail },
+      update: { name: participantName },
+      create: { id: existingUser ? undefined : userId, name: participantName, email: derivedEmail, role: "PARTICIPANT" },
     });
 
     // Link to contest in ContestParticipant table
-    await prisma.contestParticipant.upsert({
+    const enrollment = await prisma.contestParticipant.upsert({
       where: {
         userId_contestId: {
           userId: user.id,
@@ -91,7 +87,7 @@ export async function POST(req: Request) {
       name: user.name,
       email: user.email,
       role: user.role,
-      joinedAt: new Date(),
+      joinedAt: enrollment.joinedAt,
     }, { status: 201 });
   } catch (error: any) {
     console.error("Error registering participant:", error);

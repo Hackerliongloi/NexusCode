@@ -88,6 +88,8 @@ model ContestParticipant {
   userId    String
   contestId String
   joinedAt  DateTime @default(now())
+  isFinished Boolean @default(false)
+  finishedAt DateTime?
 
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   contest Contest @relation(fields: [contestId], references: [id], onDelete: Cascade)

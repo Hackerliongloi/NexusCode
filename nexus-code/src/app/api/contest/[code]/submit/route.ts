@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { getAttemptDeadline, getContestWindowStatus } from '@/lib/contestTiming';
 import { submitToJudge0, LANGUAGE_IDS, isOutputMatching } from '@/lib/judge0';
 
 export async function POST(
@@ -7,7 +8,12 @@ export async function POST(
   { params }: { params: Promise<{ code: string }> }
 ) {
   try {
-    const { problemId, language, sourceCode, userId, userName, userEmail } = await request.json();
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body.problemId !== 'string' || typeof body.language !== 'string' ||
+        typeof body.sourceCode !== 'string' || !body.sourceCode.trim()) {
+      return NextResponse.json({ error: 'Problem, language, and source code are required' }, { status: 400 });
+    }
+    const { problemId, language, sourceCode, userId, userName, userEmail } = body;
     const rawCode = (await params).code;
     const contestCode = decodeURIComponent(rawCode || '').trim().toUpperCase();
 
@@ -24,22 +30,17 @@ export async function POST(
 
     const now = new Date();
 
-    if (contest.status === 'ENDED') {
+    const status = getContestWindowStatus(contest, now);
+    if (status === 'ENDED') {
       return NextResponse.json({ error: 'Contest has ended. Submissions are closed.' }, { status: 400 });
     }
 
-    // Allow submissions if contest is LIVE or if current time is between startTime and endTime
-    if (contest.status !== 'LIVE') {
-      if (contest.startTime && now < new Date(contest.startTime)) {
-        return NextResponse.json({ error: 'Contest has not started yet. Submissions are closed.' }, { status: 400 });
-      }
-      if (contest.endTime && now > new Date(contest.endTime)) {
-        return NextResponse.json({ error: 'Contest has ended. Submissions are closed.' }, { status: 400 });
-      }
+    if (status === 'UPCOMING') {
+      return NextResponse.json({ error: 'Contest has not started yet. Submissions are closed.' }, { status: 400 });
     }
 
-    const problem = await prisma.problem.findUnique({
-      where: { id: problemId },
+    const problem = await prisma.problem.findFirst({
+      where: { id: problemId, contestId: contest.id },
       include: { testCases: true }
     });
 
@@ -83,23 +84,16 @@ export async function POST(
       }
     });
 
-    if (contest.status !== 'LIVE' && existingPart && (existingPart.isFinished || existingPart.finishedAt)) {
+    if (existingPart && (existingPart.isFinished || existingPart.finishedAt || now.getTime() >= getAttemptDeadline(contest, existingPart.joinedAt))) {
       return NextResponse.json({ error: 'You have already submitted your test for this contest.' }, { status: 400 });
     }
 
     const problemMaxScore = problem.score || problem.maxScore || 100;
 
-    const defaultTestCases = problem.code === 'A' ? [
-      { input: '2\n3\n1 2 3\n4\n2 4 6 8', expectedOutput: '2\n6', points: Math.floor(problemMaxScore / 2) },
-      { input: '1\n5\n10 20 30 40 50', expectedOutput: '40', points: Math.floor(problemMaxScore / 2) }
-    ] : [
-      { input: '1\n3\n1 2 3', expectedOutput: '2', points: Math.floor(problemMaxScore / 2) },
-      { input: '2\n2\n5 5\n4\n1 2 3 4', expectedOutput: '1\n3', points: Math.floor(problemMaxScore / 2) }
-    ];
-
-    const testCasesToRun = (problem.testCases && problem.testCases.length > 0)
-      ? problem.testCases
-      : defaultTestCases;
+    const testCasesToRun = problem.testCases;
+    if (testCasesToRun.length === 0) {
+      return NextResponse.json({ error: 'This problem has no grading cases configured.' }, { status: 409 });
+    }
 
     const totalCasesCount = testCasesToRun.length;
 
@@ -113,9 +107,7 @@ export async function POST(
 
     for (let i = 0; i < testCasesToRun.length; i++) {
       const testCase = testCasesToRun[i];
-      const casePoints = (testCase as any).points && (testCase as any).points > 0
-        ? (testCase as any).points
-        : Math.floor(problemMaxScore / totalCasesCount);
+      const casePoints = testCase.points;
 
       try {
         const result = await submitToJudge0(
@@ -133,11 +125,9 @@ export async function POST(
         const statusId = result.status?.id;
         const statusDesc = result.status?.description || '';
 
-        // Check output match (accept if Judge0 status is 3 or normalized output matches expectedOutput without compilation/runtime error)
         const isMatch = isOutputMatching(result.stdout, testCase.expectedOutput);
-        const isNoCompileErr = statusId !== 6 && statusId !== 5 && !(statusId >= 7 && statusId <= 12);
 
-        if (statusId === 3 || (isNoCompileErr && isMatch)) {
+        if ((statusId === 3 || statusId === 4) && isMatch) {
           totalPoints += casePoints;
           passedCases += 1;
         } else {
@@ -158,13 +148,11 @@ export async function POST(
         }
       } catch (error) {
         console.error('Judge0 Execution Error:', error);
-        if (!firstFailedVerdict) firstFailedVerdict = 'Execution Error';
+        return NextResponse.json({ error: 'The judge is unavailable. Please retry your submission.' }, { status: 502 });
       }
     }
 
-    if (passedCases === totalCasesCount) {
-      totalPoints = problemMaxScore;
-    }
+    totalPoints = passedCases === totalCasesCount ? problemMaxScore : Math.min(totalPoints, problemMaxScore);
 
     const verdict = passedCases === totalCasesCount
       ? 'Accepted'

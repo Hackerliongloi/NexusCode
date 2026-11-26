@@ -40,6 +40,7 @@ export interface TestCase {
   expectedOutput: string;
   explanation?: string;
   isHidden?: boolean;
+  points?: number;
 }
 
 export interface Problem {

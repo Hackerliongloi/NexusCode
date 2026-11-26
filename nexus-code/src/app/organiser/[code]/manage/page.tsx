@@ -307,8 +307,8 @@ export default function OrganiserManageContestPage() {
           <div style={{ display: 'grid', gridTemplateColumns: '280px 1fr', gap: '1.5rem' }}>
             
             {/* LEFT PROBLEM SIDEBAR LIST */}
-            <div style={{ background: '#141722', border: '1px solid #222636', borderRadius: '12px', padding: '1rem', height: 'fit-content' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', paddingBottom: '0.5rem', borderBottom: '1px solid #222636' }}>
+            <div style={{ background: '#1e2420', border: '1px solid #303a31', borderRadius: '12px', padding: '1rem', height: 'fit-content' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', paddingBottom: '0.5rem', borderBottom: '1px solid #303a31' }}>
                 <span style={{ fontWeight: 600, fontSize: '0.85rem', color: '#aaa' }}>CONTEST PROBLEMS</span>
                 <button onClick={() => setShowAddProblemModal(true)} style={{ background: 'transparent', border: 'none', color: 'var(--accent-primary)', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 600 }}>+ Add</button>
               </div>
@@ -324,8 +324,8 @@ export default function OrganiserManageContestPage() {
                       style={{
                         padding: '0.75rem 1rem',
                         borderRadius: '8px',
-                        background: activeProblemId === p.id ? '#222636' : '#181b29',
-                        border: activeProblemId === p.id ? '1px solid var(--accent-primary)' : '1px solid #222636',
+                        background: activeProblemId === p.id ? '#303a31' : '#252d26',
+                        border: activeProblemId === p.id ? '1px solid var(--accent-primary)' : '1px solid #303a31',
                         color: '#fff',
                         textAlign: 'left',
                         cursor: 'pointer',
@@ -346,10 +346,10 @@ export default function OrganiserManageContestPage() {
 
             {/* RIGHT PROBLEM & TESTCASE DETAILS PANEL */}
             {activeProblem ? (
-              <div style={{ background: '#141722', border: '1px solid #222636', borderRadius: '12px', padding: '1.5rem' }}>
+              <div style={{ background: '#1e2420', border: '1px solid #303a31', borderRadius: '12px', padding: '1.5rem' }}>
                 
                 {/* PROBLEM SUMMARY HEADER */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.25rem', paddingBottom: '1rem', borderBottom: '1px solid #222636' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.25rem', paddingBottom: '1rem', borderBottom: '1px solid #303a31' }}>
                   <div>
                     <h2 style={{ fontSize: '1.4rem', margin: '0 0 0.35rem 0' }}>Problem {activeProblem.code}: {activeProblem.name}</h2>
                     <div style={{ display: 'flex', gap: '1rem', fontSize: '0.8rem', color: '#aaa' }} className="mono">
@@ -371,7 +371,7 @@ export default function OrganiserManageContestPage() {
                 {/* DESCRIPTION DISPLAY */}
                 <div style={{ marginBottom: '2rem' }}>
                   <div style={{ fontSize: '0.8rem', color: '#888', fontWeight: 600, textTransform: 'uppercase', marginBottom: '0.5rem' }}>Problem Description:</div>
-                  <div style={{ background: '#10121b', padding: '1rem', borderRadius: '8px', border: '1px solid #222636', fontSize: '0.9rem', lineHeight: 1.6, whiteSpace: 'pre-wrap', color: '#d0d0d5' }}>
+                  <div style={{ background: '#10121b', padding: '1rem', borderRadius: '8px', border: '1px solid #303a31', fontSize: '0.9rem', lineHeight: 1.6, whiteSpace: 'pre-wrap', color: '#d0d0d5' }}>
                     {activeProblem.description}
                   </div>
                 </div>
@@ -395,7 +395,7 @@ export default function OrganiserManageContestPage() {
 
                   {/* TESTCASES LIST TABLE */}
                   {activeProblem.testCases?.length === 0 ? (
-                    <div style={{ background: '#10121b', padding: '2rem', borderRadius: '8px', textAlign: 'center', color: '#888', border: '1px solid #222636' }}>
+                    <div style={{ background: '#10121b', padding: '2rem', borderRadius: '8px', textAlign: 'center', color: '#888', border: '1px solid #303a31' }}>
                       No test cases added for Problem {activeProblem.code}. Click "+ Add Testcase" to add sample or hidden cases.
                     </div>
                   ) : (
@@ -458,7 +458,7 @@ export default function OrganiserManageContestPage() {
 
               </div>
             ) : (
-              <div style={{ background: '#141722', border: '1px solid #222636', borderRadius: '12px', padding: '3rem', textAlign: 'center', color: '#888' }}>
+              <div style={{ background: '#1e2420', border: '1px solid #303a31', borderRadius: '12px', padding: '3rem', textAlign: 'center', color: '#888' }}>
                 Select a problem from the left sidebar or click "+ Add New Problem" to configure.
               </div>
             )}
@@ -467,7 +467,7 @@ export default function OrganiserManageContestPage() {
 
         {/* 2. SUBMISSIONS STREAM TAB */}
         {activeTab === 'submissions' && (
-          <div style={{ background: '#141722', border: '1px solid #222636', borderRadius: '12px', padding: '1.5rem' }}>
+          <div style={{ background: '#1e2420', border: '1px solid #303a31', borderRadius: '12px', padding: '1.5rem' }}>
             <h2 style={{ fontSize: '1.2rem', marginBottom: '1rem' }}>Live Contest Submissions Stream</h2>
 
             {contest.submissions?.length === 0 ? (
@@ -476,7 +476,7 @@ export default function OrganiserManageContestPage() {
               <div style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
                   <thead>
-                    <tr style={{ borderBottom: '1px solid #222636', color: '#888', textAlign: 'left' }}>
+                    <tr style={{ borderBottom: '1px solid #303a31', color: '#888', textAlign: 'left' }}>
                       <th style={{ padding: '8px 12px' }}>Time</th>
                       <th style={{ padding: '8px 12px' }}>User ID</th>
                       <th style={{ padding: '8px 12px' }}>Problem</th>
@@ -516,14 +516,14 @@ export default function OrganiserManageContestPage() {
 
         {/* 3. CONTEST SETTINGS & TIME CONSTRAINTS TAB */}
         {activeTab === 'settings' && (
-          <div style={{ background: '#141722', border: '1px solid #222636', borderRadius: '12px', padding: '2rem', maxWidth: '720px' }}>
+          <div style={{ background: '#1e2420', border: '1px solid #303a31', borderRadius: '12px', padding: '2rem', maxWidth: '720px' }}>
             <h2 style={{ fontSize: '1.3rem', marginBottom: '0.5rem', color: '#fff' }}>⚙️ Contest Settings & Time Constraints</h2>
             <p style={{ color: '#888', fontSize: '0.85rem', marginBottom: '1.75rem' }}>
               Manage access status, start/end date-time boundaries, and participant resets.
             </p>
 
             {/* QUICK OVERRIDE BUTTONS */}
-            <div style={{ background: '#0d0f17', border: '1px solid #222636', padding: '1.25rem', borderRadius: '10px', marginBottom: '1.75rem', display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+            <div style={{ background: '#0d0f17', border: '1px solid #303a31', padding: '1.25rem', borderRadius: '10px', marginBottom: '1.75rem', display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
               <div style={{ flex: 1, minWidth: '220px' }}>
                 <div style={{ fontWeight: 600, fontSize: '0.9rem', color: '#10b981', marginBottom: '4px' }}>🟢 Instant Force LIVE</div>
                 <div style={{ fontSize: '0.78rem', color: '#888', marginBottom: '10px' }}>Overide any lockouts and force status to LIVE for 4 hours.</div>
@@ -704,7 +704,7 @@ export default function OrganiserManageContestPage() {
                   <textarea value={tcExpectedOutput} onChange={(e) => setTcExpectedOutput(e.target.value)} rows={3} placeholder="e.g. 2" className="input-field mono" style={{ background: '#0d0e14', fontSize: '0.85rem' }} />
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#0d0e14', padding: '0.75rem 1rem', borderRadius: '8px', border: '1px solid #222636' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#0d0e14', padding: '0.75rem 1rem', borderRadius: '8px', border: '1px solid #303a31' }}>
                   <div>
                     <div style={{ fontWeight: 600, fontSize: '0.85rem' }}>Is Hidden Case?</div>
                     <div style={{ fontSize: '0.75rem', color: '#888' }}>Hidden cases are only run during submission evaluation.</div>

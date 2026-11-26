@@ -67,6 +67,7 @@ model Contest {
   status            String       @default("LIVE")
   startTime         DateTime     @default(now())
   endTime           DateTime     @default(now())
+  durationMinutes   Int?         @default(120)
   totalParticipants Int          @default(0)
   creatorEmail      String?
   createdAt         DateTime     @default(now())

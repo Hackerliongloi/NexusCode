@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "../../../../lib/prisma";
 import { getServerSession } from "next-auth";
-import { authOptions } from "../../auth/[...nextauth]/route";
+import { authOptions } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -10,12 +10,12 @@ export async function PUT(req: Request) {
   try {
     const session = await getServerSession(authOptions);
     const body = await req.json();
-    const { name, email } = body;
+    const { name } = body;
 
-    const userEmail = session?.user?.email || email;
+    const userEmail = session?.user?.email;
 
     if (!userEmail) {
-      return NextResponse.json({ error: "User email is required" }, { status: 400 });
+      return NextResponse.json({ error: "Sign in to edit your profile." }, { status: 401 });
     }
 
     if (!name || !name.trim()) {

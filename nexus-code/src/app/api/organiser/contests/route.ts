@@ -30,9 +30,16 @@ export async function POST(request: Request) {
     }
 
     const uppercaseCode = code.toUpperCase().trim();
-    const duration = parseFloat(durationHours) || 2;
+    const duration = Number(durationHours ?? 2);
+    if (!Number.isFinite(duration) || duration <= 0) {
+      return NextResponse.json({ error: 'Duration must be positive' }, { status: 400 });
+    }
     const startTime = reqStartTime ? new Date(reqStartTime) : new Date();
     const endTime = reqEndTime ? new Date(reqEndTime) : new Date(startTime.getTime() + duration * 60 * 60 * 1000);
+
+    if (!Number.isFinite(startTime.getTime()) || !Number.isFinite(endTime.getTime()) || endTime <= startTime) {
+      return NextResponse.json({ error: 'Choose a valid contest window with an end after the start' }, { status: 400 });
+    }
 
     const existing = await prisma.contest.findUnique({
       where: { code: uppercaseCode }
@@ -50,6 +57,7 @@ export async function POST(request: Request) {
         description: description || 'Coding Contest',
         startTime,
         endTime,
+        durationMinutes: Math.max(1, Math.round(duration * 60)),
       }
     });
 

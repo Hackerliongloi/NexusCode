@@ -237,7 +237,7 @@ solve();`;
         <div className="flex items-center justify-between border-t border-zinc-800 bg-zinc-900/90 px-6 py-3">
           <span className="text-[11px] text-zinc-500 flex items-center gap-1.5">
             <Terminal className="h-3.5 w-3.5 text-zinc-400" />
-            Evaluated by CS Club Automated Judge System
+            Evaluated by the Nexus Code judge
           </span>
 
           <button

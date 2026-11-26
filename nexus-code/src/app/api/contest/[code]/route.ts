@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { getAttemptDeadline, getContestDuration, getContestWindowStatus } from '@/lib/contestTiming';
 
 export async function GET(
   request: Request,
@@ -46,35 +47,12 @@ export async function GET(
     const isPreview = searchParams.get('preview') === 'true' || searchParams.get('isOrganizer') === 'true';
 
     const now = new Date();
-    let isNotStarted = false;
-    let isEnded = false;
-
-    if (!isPreview) {
-      const startTime = contest.startTime ? new Date(contest.startTime) : null;
-      const endTime = contest.endTime ? new Date(contest.endTime) : null;
-
-      if (contest.status === 'ENDED') {
-        isEnded = true;
-      } else if (contest.status === 'LIVE') {
-        isNotStarted = false;
-        isEnded = endTime ? now > endTime : false;
-      } else {
-        // Check actual time comparison: if now >= startTime, contest HAS started!
-        if (startTime && now < startTime) {
-          isNotStarted = true;
-        } else {
-          isNotStarted = false;
-        }
-
-        if (endTime && now > endTime) {
-          isEnded = true;
-        }
-      }
-    }
-
-    const status = isNotStarted ? 'UPCOMING' : isEnded ? 'ENDED' : 'LIVE';
+    const status = isPreview ? 'LIVE' : getContestWindowStatus(contest, now);
+    const isNotStarted = status === 'UPCOMING';
+    const isEnded = status === 'ENDED';
 
     let isFinished = false;
+    let attemptEndsAt: number | null = null;
     let targetUserId = userId;
 
     if (userEmail && !targetUserId) {
@@ -93,8 +71,9 @@ export async function GET(
             ]
           }
         });
-        if (participant && (participant.isFinished || participant.finishedAt)) {
-          isFinished = true;
+        if (participant) {
+          attemptEndsAt = getAttemptDeadline(contest, participant.joinedAt);
+          isFinished = Boolean(participant.isFinished || participant.finishedAt || now.getTime() >= attemptEndsAt);
         }
       } catch (err) {
         console.error('Error fetching participant status:', err);
@@ -110,6 +89,8 @@ export async function GET(
       status,
       startTime: contest.startTime,
       endTime: contest.endTime,
+      durationMinutes: getContestDuration(contest),
+      attemptEndsAt,
       totalParticipants: contest.totalParticipants || 0,
       creatorEmail: contest.creatorEmail,
       createdAt: contest.createdAt,

@@ -8,7 +8,7 @@ async function main() {
     {
       id: "cmt8zk3li00001w17s0fkcd5u",
       name: "CS24I1025 KARTHIK KAVURI",
-      email: "cs24i1025@iiitdm.ac.in",
+      email: "organiser@example.test",
       role: "ORGANIZER",
     },
     {
@@ -101,7 +101,7 @@ async function main() {
         durationMinutes: 120,
         durationFormatted: "2 hours",
         totalParticipants: 10,
-        creatorEmail: "cs24i1025@iiitdm.ac.in",
+        creatorEmail: "organiser@example.test",
         creatorId: "cmt8zk3li00001w17s0fkcd5u",
         problems: {
           create: [
@@ -584,9 +584,9 @@ async function main() {
     create: {
       id: "c-1",
       code: "SW-7K29X",
-      name: "Software Wing Coding Sprint #4",
-      title: "Software Wing Coding Sprint #4",
-      description: "Bi-weekly competitive coding contest hosted by Software Wing featuring algorithmic & data structure challenges.",
+      name: "Nexus Code Sprint #4",
+      title: "Nexus Code Sprint #4",
+      description: "Biweekly coding contest featuring algorithm and data structure challenges.",
       status: "LIVE",
       startTime: new Date("2026-08-26T00:00:00Z"),
       endTime: new Date("2026-08-27T23:59:59Z"),

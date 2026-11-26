@@ -162,7 +162,7 @@ export const ParticipantsView: React.FC<ParticipantsViewProps> = ({
                   type="email"
                   value={newPartEmail}
                   onChange={(e) => setNewPartEmail(e.target.value)}
-                  placeholder="sneha@softwarewing.org"
+                  placeholder="participant@example.test"
                   className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2.5 text-white font-medium focus:border-indigo-500 focus:outline-none"
                 />
               </div>

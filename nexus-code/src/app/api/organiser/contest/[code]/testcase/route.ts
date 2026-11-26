@@ -9,12 +9,17 @@ export async function POST(
 
     if (!problemId) return NextResponse.json({ error: 'Problem ID required' }, { status: 400 });
 
+    if (points !== undefined && (!Number.isInteger(points) || points < 0)) {
+      return NextResponse.json({ error: 'Test-case points must be a non-negative integer' }, { status: 400 });
+    }
+
     const testCase = await prisma.testCase.create({
       data: {
         problemId,
         input: input || '',
         expectedOutput: expectedOutput || '',
-        isHidden: Boolean(isHidden)
+        isHidden: Boolean(isHidden),
+        points
       }
     });
 

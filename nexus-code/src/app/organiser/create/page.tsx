@@ -53,7 +53,7 @@ export default function CreateContestPage() {
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: '#0f111a', color: '#f8f9fa', padding: '3rem 1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+    <div style={{ minHeight: '100vh', background: '#171c18', color: '#f2f3eb', padding: '3rem 1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       <div className="glass-panel" style={{ width: '100%', maxWidth: '540px', padding: '2rem' }}>
         
         <div style={{ marginBottom: '1.75rem' }}>
@@ -61,7 +61,7 @@ export default function CreateContestPage() {
             ← Back to Dashboard
           </Link>
           <h1 style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0 }}>Create New Contest</h1>
-          <p style={{ color: '#a0a5b8', fontSize: '0.875rem', marginTop: '4px' }}>
+          <p style={{ color: '#bbc4b8', fontSize: '0.875rem', marginTop: '4px' }}>
             Set up a contest instance for your competitive programming event.
           </p>
         </div>
@@ -74,7 +74,7 @@ export default function CreateContestPage() {
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
           <div>
-            <label style={{ fontSize: '0.8rem', color: '#a0a5b8', fontWeight: 600, display: 'block', marginBottom: '0.35rem' }}>
+            <label style={{ fontSize: '0.8rem', color: '#bbc4b8', fontWeight: 600, display: 'block', marginBottom: '0.35rem' }}>
               Contest Code (Unique ID)
             </label>
             <input
@@ -92,12 +92,12 @@ export default function CreateContestPage() {
           </div>
 
           <div>
-            <label style={{ fontSize: '0.8rem', color: '#a0a5b8', fontWeight: 600, display: 'block', marginBottom: '0.35rem' }}>
+            <label style={{ fontSize: '0.8rem', color: '#bbc4b8', fontWeight: 600, display: 'block', marginBottom: '0.35rem' }}>
               Contest Title / Event Name
             </label>
             <input
               type="text"
-              placeholder="e.g. Software Wing Round 2 Selection"
+              placeholder="e.g. Coding Contest Qualifiers"
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="input-field"
@@ -107,7 +107,7 @@ export default function CreateContestPage() {
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
             <div>
-              <label style={{ fontSize: '0.8rem', color: '#a0a5b8', fontWeight: 600, display: 'block', marginBottom: '0.35rem' }}>
+              <label style={{ fontSize: '0.8rem', color: '#bbc4b8', fontWeight: 600, display: 'block', marginBottom: '0.35rem' }}>
                 Start Date & Time (Optional)
               </label>
               <input
@@ -119,7 +119,7 @@ export default function CreateContestPage() {
               />
             </div>
             <div>
-              <label style={{ fontSize: '0.8rem', color: '#a0a5b8', fontWeight: 600, display: 'block', marginBottom: '0.35rem' }}>
+              <label style={{ fontSize: '0.8rem', color: '#bbc4b8', fontWeight: 600, display: 'block', marginBottom: '0.35rem' }}>
                 End Date & Time (Optional)
               </label>
               <input
@@ -133,7 +133,7 @@ export default function CreateContestPage() {
           </div>
 
           <div>
-            <label style={{ fontSize: '0.8rem', color: '#a0a5b8', fontWeight: 600, display: 'block', marginBottom: '0.35rem' }}>
+            <label style={{ fontSize: '0.8rem', color: '#bbc4b8', fontWeight: 600, display: 'block', marginBottom: '0.35rem' }}>
               Duration (Hours - used if End Time is unset)
             </label>
             <input

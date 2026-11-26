@@ -1,15 +1,15 @@
 import NextAuth from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
-import CredentialsProvider from "next-auth/providers/credentials";
 import { prisma } from "@/lib/prisma";
 
-// Ensure NEXTAUTH_URL is dynamically resolved in Vercel/Production
-if (process.env.VERCEL || process.env.NODE_ENV === 'production') {
-  const host = process.env.NEXTAUTH_URL && !process.env.NEXTAUTH_URL.includes('localhost')
-    ? process.env.NEXTAUTH_URL
-    : (process.env.VERCEL_PROJECT_PRODUCTION_URL || 'nexus-code-theta.vercel.app');
+// Preserve the explicitly configured callback origin, including for local production builds.
+if (!process.env.NEXTAUTH_URL && (process.env.VERCEL || process.env.NODE_ENV === 'production')) {
+  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL || 'nexus-code-theta.vercel.app';
   process.env.NEXTAUTH_URL = host.startsWith('http') ? host : `https://${host}`;
 }
+
+const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim();
+const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
 
 const handler = NextAuth({
   secret: process.env.NEXTAUTH_SECRET || "super-secret-key-for-local-dev-only",
@@ -17,45 +17,9 @@ const handler = NextAuth({
     strategy: "jwt",
   },
   providers: [
-    GoogleProvider({
-      clientId: process.env.GOOGLE_CLIENT_ID || "",
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET || "",
-    }),
-    CredentialsProvider({
-      name: "Email & Name",
-      credentials: {
-        email: { label: "Email", type: "email" },
-        name: { label: "Name", type: "text" },
-      },
-      async authorize(credentials) {
-        if (!credentials?.email) return null;
-        const email = credentials.email.trim().toLowerCase();
-        const name = credentials.name ? credentials.name.trim() : 'Participant';
-
-        try {
-          const user = await prisma.user.upsert({
-            where: { email },
-            update: {
-              name: name || undefined,
-            },
-            create: {
-              email,
-              name: name || 'Participant',
-              role: 'PARTICIPANT',
-            },
-          });
-
-          return {
-            id: user.id,
-            name: user.name,
-            email: user.email,
-          };
-        } catch (err) {
-          console.error('Error authorizing credentials user:', err);
-          return null;
-        }
-      },
-    }),
+    ...(googleClientId && googleClientSecret
+      ? [GoogleProvider({ clientId: googleClientId, clientSecret: googleClientSecret })]
+      : []),
   ],
   callbacks: {
     async signIn({ user }) {

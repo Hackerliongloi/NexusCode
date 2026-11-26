@@ -1,3 +1,4 @@
+import { checkContestAccess } from "@/lib/contestAccess";
 import { NextResponse } from "next/server";
 import { prisma } from "../../../lib/prisma";
 
@@ -7,10 +8,12 @@ export const revalidate = 0;
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
-    const contestId = searchParams.get("contestId");
+    const contestId = searchParams.get("contestId") ?? "";
+    const denied = await checkContestAccess(contestId);
+    if (denied) return denied;
 
     const submissions = await prisma.submission.findMany({
-      where: contestId ? { contestId } : undefined,
+      where: { contestId },
       include: {
         user: true,
       },
@@ -53,6 +56,8 @@ export async function POST(req: Request) {
     const body = await req.json();
     const { userId, userName, contestId, problemId, problemCode, status, verdict, scoreAwarded, score, timestamp, timeFormatted, language, execTimeMs, sourceCode } = body;
 
+    const denied = await checkContestAccess(contestId);
+    if (denied) return denied;
     const finalVerdict = verdict || status || "Pending";
     const finalScore = Number(scoreAwarded ?? score ?? 0);
 

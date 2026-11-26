@@ -1,3 +1,4 @@
+import { checkContestAccess } from "@/lib/contestAccess";
 import { NextResponse } from "next/server";
 import { prisma } from "../../../../lib/prisma";
 
@@ -14,6 +15,8 @@ export async function DELETE(
       return NextResponse.json({ error: "Contest ID is required" }, { status: 400 });
     }
 
+    const denied = await checkContestAccess(id);
+    if (denied) return denied;
     await prisma.contest.delete({
       where: { id },
     });

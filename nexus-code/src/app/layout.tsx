@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Nexus Code | IIITDM Kancheepuram",
-  description: "Official Competitive Programming & Coding Contest Platform",
+  title: "Nexus Code | Coding Contests",
+  description: "Competitive programming and coding contests",
 };
 
 import { Providers } from "@/components/Providers";

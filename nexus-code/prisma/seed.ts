@@ -12,9 +12,9 @@ async function main() {
     update: {},
     create: {
       code: 'SW2026A',
-      name: 'Software Wing Selection 2026',
-      title: 'Software Wing Selection 2026',
-      description: 'Annual selection contest for the Software Wing.',
+      name: 'Nexus Code Qualifiers 2026',
+      title: 'Nexus Code Qualifiers 2026',
+      description: 'Annual competitive programming qualifier.',
       startTime: new Date(),
       endTime: new Date(Date.now() + 2 * 60 * 60 * 1000), // +2 hours
       problems: {

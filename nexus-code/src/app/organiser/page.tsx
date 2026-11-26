@@ -40,7 +40,7 @@ export default function OrganiserDashboardPage() {
   const totalSubmissions = contests.reduce((acc, c) => acc + (c._count?.submissions || 0), 0);
 
   return (
-    <div style={{ minHeight: '100vh', background: '#0f111a', color: '#f8f9fa', padding: '2.5rem 1.5rem' }}>
+    <div style={{ minHeight: '100vh', background: '#171c18', color: '#f2f3eb', padding: '2.5rem 1.5rem' }}>
       <div style={{ maxWidth: '1100px', margin: '0 auto' }}>
         
         {/* HEADER */}
@@ -52,7 +52,7 @@ export default function OrganiserDashboardPage() {
             <h1 style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0 }}>
               <span className="gradient-text">Organiser Control Portal</span>
             </h1>
-            <p style={{ color: '#a0a5b8', margin: '4px 0 0 0', fontSize: '0.925rem' }}>
+            <p style={{ color: '#bbc4b8', margin: '4px 0 0 0', fontSize: '0.925rem' }}>
               Manage competitive programming contests, problem statements, and test cases.
             </p>
           </div>
@@ -71,15 +71,15 @@ export default function OrganiserDashboardPage() {
         {/* STATS OVERVIEW CARDS */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.25rem', marginBottom: '2.5rem' }}>
           <div className="glass-panel" style={{ padding: '1.25rem' }}>
-            <div style={{ fontSize: '0.8rem', color: '#a0a5b8', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Contests</div>
+            <div style={{ fontSize: '0.8rem', color: '#bbc4b8', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Contests</div>
             <div style={{ fontSize: '2rem', fontWeight: 700, marginTop: '0.35rem', color: 'var(--accent-primary)' }}>{contests.length}</div>
           </div>
           <div className="glass-panel" style={{ padding: '1.25rem' }}>
-            <div style={{ fontSize: '0.8rem', color: '#a0a5b8', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Problems</div>
+            <div style={{ fontSize: '0.8rem', color: '#bbc4b8', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Problems</div>
             <div style={{ fontSize: '2rem', fontWeight: 700, marginTop: '0.35rem', color: '#38bdf8' }}>{totalProblems}</div>
           </div>
           <div className="glass-panel" style={{ padding: '1.25rem' }}>
-            <div style={{ fontSize: '0.8rem', color: '#a0a5b8', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Submissions</div>
+            <div style={{ fontSize: '0.8rem', color: '#bbc4b8', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Submissions</div>
             <div style={{ fontSize: '2rem', fontWeight: 700, marginTop: '0.35rem', color: 'var(--success)' }}>{totalSubmissions}</div>
           </div>
         </div>
@@ -117,7 +117,7 @@ export default function OrganiserDashboardPage() {
 
                     <h3 style={{ fontSize: '1.15rem', margin: '0 0 0.5rem 0', color: '#fff' }}>{c.name}</h3>
 
-                    <div style={{ display: 'flex', gap: '1rem', color: '#a0a5b8', fontSize: '0.825rem', marginBottom: '1.25rem' }} className="mono">
+                    <div style={{ display: 'flex', gap: '1rem', color: '#bbc4b8', fontSize: '0.825rem', marginBottom: '1.25rem' }} className="mono">
                       <span>{c._count?.problems || 0} Problems</span>
                       <span>{c._count?.submissions || 0} Submissions</span>
                     </div>

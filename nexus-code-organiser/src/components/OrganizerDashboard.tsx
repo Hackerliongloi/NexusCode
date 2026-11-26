@@ -2,15 +2,17 @@
 
 import React, { useState } from "react";
 import { Contest, Problem, TestCase, Role, getContestStatus } from "../types/contest";
-import { Plus, Users, Code, Trophy, ArrowRight, Play, Calendar, Shield, Sparkles, CheckCircle2, Clock, Trash2, FileText, Check, AlertCircle, LogIn, Lock, RefreshCw, Edit3, Search, Filter, X } from "lucide-react";
+import { Plus, Users, Code, Trophy, ArrowRight, Play, Calendar, Sparkles, CheckCircle2, Clock, Trash2, FileText, Check, AlertCircle, LogIn, Lock, RefreshCw, Edit3, Search, Filter, X } from "lucide-react";
 import { useSession, signIn } from "next-auth/react";
 import { DeleteContestModal } from "./DeleteContestModal";
+import { QuestionDraftImport } from "./QuestionDraftImport";
+import type { ImportedQuestion } from "../lib/questionImport";
 
 interface OrganizerDashboardProps {
   contests: Contest[];
   currentRole: Role;
   onSelectContest: (contestId: string, defaultTab?: string) => void;
-  onCreateContest: (newContest: Contest) => void;
+  onCreateContest: (newContest: Contest) => Promise<void>;
   onUpdateContest?: (updatedContest: Contest) => void;
   onDeleteContest?: (contestId: string) => void;
 }
@@ -21,6 +23,7 @@ interface DraftTestCase {
   expectedOutput: string;
   explanation?: string;
   isHidden: boolean;
+  points?: number;
 }
 
 interface DraftProblem {
@@ -32,6 +35,66 @@ interface DraftProblem {
   memoryLimit: string;
   description: string;
   testCases: DraftTestCase[];
+}
+
+const EXAMPLE_PROBLEMS: DraftProblem[] = [
+  {
+    id: "p-draft-1",
+    code: "A",
+    title: "Array Sum & Target Check",
+    score: 100,
+    timeLimit: "1.0s",
+    memoryLimit: "256MB",
+    description: "Find if any pair in the given array sums to target K.",
+    testCases: [
+      { id: "tc-d1", input: "5 9\n2 7 11 15 3", expectedOutput: "YES", isHidden: false },
+      { id: "tc-d2", input: "3 100\n1 2 3", expectedOutput: "NO", isHidden: true }
+    ]
+  },
+  {
+    id: "p-draft-2",
+    code: "B",
+    title: "Longest Unique Substring",
+    score: 150,
+    timeLimit: "1.0s",
+    memoryLimit: "256MB",
+    description: "Given a string S, return length of longest substring without repeating characters.",
+    testCases: [
+      { id: "tc-d3", input: "abcabcbb", expectedOutput: "3", isHidden: false }
+    ]
+  }
+];
+
+function nextProblemCode(problems: DraftProblem[]) {
+  const used = new Set(problems.map(({ code }) => code.toUpperCase()));
+  let number = 1;
+  while (true) {
+    let code = "";
+    for (let digit = number; digit > 0; digit = Math.floor((digit - 1) / 26)) {
+      code = String.fromCharCode(65 + (digit - 1) % 26) + code;
+    }
+    if (!used.has(code)) return code;
+    number++;
+  }
+}
+
+function importDraftProblems(
+  questions: ImportedQuestion[], existing: DraftProblem[], saveDraft: (problems: DraftProblem[]) => void,
+) {
+  const used = new Set(existing.map(({ code }) => code.toUpperCase()));
+  const duplicates = questions.filter(({ code }) => used.has(code)).map(({ code }) => code);
+  if (duplicates.length) return `These question codes are already in the draft: ${duplicates.join(", ")}. Use new codes in the CSV.`;
+
+  const imported = questions.map(({ code, title, description, timeLimit, memoryLimit, maxScore, testCases }) => ({
+    id: crypto.randomUUID(),
+    code, title, description, score: maxScore,
+    timeLimit: String(timeLimit),
+    memoryLimit: String(memoryLimit),
+    testCases: testCases.map(({ explanation, ...testCase }) => ({
+      ...testCase, id: crypto.randomUUID(), explanation: explanation ?? undefined,
+    })),
+  }));
+  saveDraft([...existing, ...imported]);
 }
 
 export const OrganizerDashboard: React.FC<OrganizerDashboardProps> = ({
@@ -244,7 +307,7 @@ export const OrganizerDashboard: React.FC<OrganizerDashboardProps> = ({
   };
 
   const handleAddEditProblem = () => {
-    const nextCodeLetter = String.fromCharCode(65 + editProblemsDraft.length);
+    const nextCodeLetter = nextProblemCode(editProblemsDraft);
     const newProb: DraftProblem = {
       id: "p-edit-" + Date.now(),
       code: nextCodeLetter,
@@ -262,12 +325,7 @@ export const OrganizerDashboard: React.FC<OrganizerDashboardProps> = ({
 
   const handleRemoveEditProblem = (index: number) => {
     if (editProblemsDraft.length <= 1) return;
-    const updated = editProblemsDraft.filter((_, i) => i !== index);
-    const reindexed = updated.map((p, i) => ({
-      ...p,
-      code: String.fromCharCode(65 + i)
-    }));
-    setEditProblemsDraft(reindexed);
+    setEditProblemsDraft(editProblemsDraft.filter((_, i) => i !== index));
   };
 
   const handleAddEditTestCase = (problemIndex: number, isHidden: boolean) => {
@@ -336,7 +394,7 @@ export const OrganizerDashboard: React.FC<OrganizerDashboardProps> = ({
 
   const handleInsertStandardDescription = () => {
     const template =
-      "Competitive coding sprint contest hosted by Software Wing CS Club featuring algorithmic & data structure challenges.";
+      "A coding contest with algorithm and data structure challenges.";
     setDescription(template);
   };
 
@@ -354,36 +412,13 @@ export const OrganizerDashboard: React.FC<OrganizerDashboardProps> = ({
   const [scheduleMode, setScheduleMode] = useState<"LIVE_NOW" | "SCHEDULED">("LIVE_NOW");
 
   // Problems & Test Cases Draft State
-  const [problemsDraft, setProblemsDraft] = useState<DraftProblem[]>([
-    {
-      id: "p-draft-1",
-      code: "A",
-      title: "Array Sum & Target Check",
-      score: 100,
-      timeLimit: "1.0s",
-      memoryLimit: "256MB",
-      description: "Find if any pair in the given array sums to target K.",
-      testCases: [
-        { id: "tc-d1", input: "5 9\n2 7 11 15 3", expectedOutput: "YES", isHidden: false },
-        { id: "tc-d2", input: "3 100\n1 2 3", expectedOutput: "NO", isHidden: true }
-      ]
-    },
-    {
-      id: "p-draft-2",
-      code: "B",
-      title: "Longest Unique Substring",
-      score: 150,
-      timeLimit: "1.0s",
-      memoryLimit: "256MB",
-      description: "Given a string S, return length of longest substring without repeating characters.",
-      testCases: [
-        { id: "tc-d3", input: "abcabcbb", expectedOutput: "3", isHidden: false }
-      ]
-    }
-  ]);
+  const [problemsDraft, setProblemsDraft] = useState<DraftProblem[]>(() => structuredClone(EXAMPLE_PROBLEMS));
+  const examplesUnedited = problemsDraft.length === EXAMPLE_PROBLEMS.length &&
+    problemsDraft.every((problem, index) => problem.id === EXAMPLE_PROBLEMS[index].id) &&
+    JSON.stringify(problemsDraft) === JSON.stringify(EXAMPLE_PROBLEMS);
 
   const handleAddProblem = () => {
-    const nextCodeLetter = String.fromCharCode(65 + problemsDraft.length); // A, B, C, D...
+    const nextCodeLetter = nextProblemCode(problemsDraft);
     const newProb: DraftProblem = {
       id: "p-draft-" + Date.now(),
       code: nextCodeLetter,
@@ -401,12 +436,7 @@ export const OrganizerDashboard: React.FC<OrganizerDashboardProps> = ({
 
   const handleRemoveProblem = (index: number) => {
     if (problemsDraft.length <= 1) return;
-    const updated = problemsDraft.filter((_, i) => i !== index);
-    const reindexed = updated.map((p, i) => ({
-      ...p,
-      code: String.fromCharCode(65 + i)
-    }));
-    setProblemsDraft(reindexed);
+    setProblemsDraft(problemsDraft.filter((_, i) => i !== index));
   };
 
   const handleUpdateProblem = (index: number, field: keyof DraftProblem, value: any) => {
@@ -517,7 +547,8 @@ export const OrganizerDashboard: React.FC<OrganizerDashboardProps> = ({
           input: tc.input || "",
           expectedOutput: tc.expectedOutput || "",
           explanation: tc.explanation || undefined,
-          isHidden: Boolean(tc.isHidden)
+          isHidden: Boolean(tc.isHidden),
+          points: tc.points,
         }))
       }));
 
@@ -532,7 +563,7 @@ export const OrganizerDashboard: React.FC<OrganizerDashboardProps> = ({
         durationMinutes: createDurationMinutes,
         durationFormatted: durFormatted,
         totalParticipants: 0,
-        description: description.trim() || "Software Wing competitive coding sprint contest.",
+        description: description.trim() || "A competitive coding contest.",
         problems: finalProblems
       };
 
@@ -542,9 +573,10 @@ export const OrganizerDashboard: React.FC<OrganizerDashboardProps> = ({
       setActiveStep(1);
       setTitle("");
       setDescription("");
+      setProblemsDraft(structuredClone(EXAMPLE_PROBLEMS));
     } catch (err) {
       console.error("Failed to save contest:", err);
-      alert("Failed to save contest. Please try again.");
+      alert(err instanceof Error ? err.message : "Failed to save contest. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -552,73 +584,16 @@ export const OrganizerDashboard: React.FC<OrganizerDashboardProps> = ({
 
   return (
     <div className="space-y-8 pb-12">
-      {/* Header Banner */}
-      <div className="relative overflow-hidden rounded-2xl border border-zinc-800/80 bg-gradient-to-br from-zinc-950 via-zinc-900 to-indigo-950/30 p-6 sm:p-8 shadow-xl noise-overlay">
-        <div className="absolute right-0 top-0 -mr-16 -mt-16 h-64 w-64 rounded-full bg-indigo-500/8 blur-3xl pointer-events-none" />
-        <div className="absolute left-0 bottom-0 -ml-20 -mb-20 h-48 w-48 rounded-full bg-purple-500/5 blur-3xl pointer-events-none" />
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-indigo-500/20 bg-indigo-500/10 px-3 py-1 text-xs font-semibold text-indigo-400 mb-3">
-              <Shield className="h-3.5 w-3.5" />
-              Nexus Code Organiser Hub
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-              Organizer Dashboard
-            </h1>
-            <p className="mt-2 text-sm text-zinc-400 max-w-2xl leading-relaxed">
-              Create contests, configure problems & test cases, generate join codes, monitor live participants, and track real-time rankings.
-            </p>
-          </div>
-
-          <button
-            onClick={handleCreateClick}
-            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition-all duration-200 hover:bg-indigo-500 hover:shadow-indigo-600/30 hover:-translate-y-0.5 active:scale-95 focus-ring"
-          >
-            <Plus className="h-4 w-4" />
-            Create New Contest
-          </button>
+      <header className="portal-page-header">
+        <div>
+          <p className="portal-kicker">Organiser workspace</p>
+          <h1>Contests</h1>
+          <p>Create a contest or open one to manage problems and watch submissions.</p>
         </div>
-      </div>
-
-      {/* Organizer Flow Overview */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/50 p-4 flex items-center gap-3 card-hover-glow">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-amber-500/10 text-amber-400 font-bold border border-amber-500/20">
-            1
-          </div>
-          <div>
-            <h4 className="text-xs font-bold text-zinc-200 uppercase tracking-wider">Add Contest & Problems</h4>
-            <p className="text-xs text-zinc-500">Configure questions & test cases</p>
-          </div>
-        </div>
-        <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/50 p-4 flex items-center gap-3 card-hover-glow">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-indigo-500/10 text-indigo-400 font-bold border border-indigo-500/20">
-            2
-          </div>
-          <div>
-            <h4 className="text-xs font-bold text-zinc-200 uppercase tracking-wider">Share Contest Code</h4>
-            <p className="text-xs text-zinc-500">Unique code like SW-7K29X</p>
-          </div>
-        </div>
-        <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/50 p-4 flex items-center gap-3 card-hover-glow">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-rose-500/10 text-rose-400 font-bold border border-rose-500/20">
-            3
-          </div>
-          <div>
-            <h4 className="text-xs font-bold text-zinc-200 uppercase tracking-wider">Monitor Submissions</h4>
-            <p className="text-xs text-zinc-500">Live submission stream & statistics</p>
-          </div>
-        </div>
-        <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/50 p-4 flex items-center gap-3 card-hover-glow">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-400 font-bold border border-emerald-500/20">
-            4
-          </div>
-          <div>
-            <h4 className="text-xs font-bold text-zinc-200 uppercase tracking-wider">🔥 Live Leaderboard</h4>
-            <p className="text-xs text-zinc-500">Auto-calculated rankings & insights</p>
-          </div>
-        </div>
-      </div>
+        <button onClick={handleCreateClick} className="portal-primary">
+          <Plus className="h-4 w-4" aria-hidden="true" /> New contest
+        </button>
+      </header>
 
       {/* Contests List & Search Bar */}
       {(() => {
@@ -658,12 +633,7 @@ export const OrganizerDashboard: React.FC<OrganizerDashboardProps> = ({
             {/* Header, Search Input Bar & Status Filter Pills */}
             <div className="space-y-4 border-b border-zinc-800 pb-4">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="flex items-center gap-2">
-                  <div className="flex items-center gap-2 rounded-xl bg-indigo-600/20 border border-indigo-500/30 px-4 py-2 text-xs font-bold text-white">
-                    <Trophy className="h-4 w-4 text-amber-400" />
-                    <span>My Created Contests ({myContests.length})</span>
-                  </div>
-                </div>
+                <h2 className="text-sm font-semibold text-zinc-200">My contests <span className="font-mono text-zinc-400">{myContests.length}</span></h2>
 
                 {/* Search Bar Input */}
                 <div className="relative flex-1 max-w-md">
@@ -672,12 +642,14 @@ export const OrganizerDashboard: React.FC<OrganizerDashboardProps> = ({
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search contests by title, code (e.g. SW-7K29X), or problem..."
+                    aria-label="Search contests"
+                    placeholder="Search by title, code, or problem"
                     className="w-full rounded-xl border border-zinc-800 bg-zinc-900/90 pl-10 pr-9 py-2 text-xs text-white placeholder:text-zinc-500 focus:border-indigo-500 focus:outline-none transition shadow-inner"
                   />
                   {searchQuery && (
                     <button
                       onClick={() => setSearchQuery("")}
+                      aria-label="Clear search"
                       className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-white p-0.5 rounded-full hover:bg-zinc-800"
                     >
                       <X className="h-3.5 w-3.5" />
@@ -688,57 +660,17 @@ export const OrganizerDashboard: React.FC<OrganizerDashboardProps> = ({
 
               {/* Status Filter Tabs & Results Count */}
               <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    onClick={() => setStatusFilter("ALL")}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 ${
-                      statusFilter === "ALL"
-                        ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/30"
-                        : "bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white hover:border-zinc-700"
-                    }`}
-                  >
-                    <span>All</span>
-                    <span className="rounded-full bg-zinc-800/80 px-1.5 py-0.2 text-[10px]">{myContests.length}</span>
-                  </button>
-
-                  <button
-                    onClick={() => setStatusFilter("LIVE")}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 ${
-                      statusFilter === "LIVE"
-                        ? "bg-rose-600 text-white shadow-md shadow-rose-600/30"
-                        : "bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white hover:border-zinc-700"
-                    }`}
-                  >
-                    <span className="h-2 w-2 rounded-full bg-rose-400 animate-pulse" />
-                    <span>Live</span>
-                    <span className="rounded-full bg-zinc-800/80 px-1.5 py-0.2 text-[10px]">{liveCount}</span>
-                  </button>
-
-                  <button
-                    onClick={() => setStatusFilter("UPCOMING")}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 ${
-                      statusFilter === "UPCOMING"
-                        ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/30"
-                        : "bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white hover:border-zinc-700"
-                    }`}
-                  >
-                    <span className="h-2 w-2 rounded-full bg-emerald-400" />
-                    <span>Upcoming</span>
-                    <span className="rounded-full bg-zinc-800/80 px-1.5 py-0.2 text-[10px]">{upcomingCount}</span>
-                  </button>
-
-                  <button
-                    onClick={() => setStatusFilter("ENDED")}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 ${
-                      statusFilter === "ENDED"
-                        ? "bg-zinc-700 text-white shadow-md shadow-zinc-700/30"
-                        : "bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white hover:border-zinc-700"
-                    }`}
-                  >
-                    <span className="h-2 w-2 rounded-full bg-zinc-400" />
-                    <span>Ended</span>
-                    <span className="rounded-full bg-zinc-800/80 px-1.5 py-0.2 text-[10px]">{endedCount}</span>
-                  </button>
+                <div className="portal-filters" aria-label="Filter by contest status">
+                  {([
+                    ["ALL", "All", myContests.length],
+                    ["LIVE", "Live", liveCount],
+                    ["UPCOMING", "Scheduled", upcomingCount],
+                    ["ENDED", "Ended", endedCount],
+                  ] as const).map(([value, label, count]) => (
+                    <button key={value} aria-pressed={statusFilter === value} onClick={() => setStatusFilter(value)}>
+                      {label} <span>{count}</span>
+                    </button>
+                  ))}
                 </div>
 
                 <span className="text-xs font-medium text-zinc-400">
@@ -791,90 +723,34 @@ export const OrganizerDashboard: React.FC<OrganizerDashboardProps> = ({
                 )}
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div className="portal-contest-list">
                 {displayedContests.map((contest) => {
                   const effectiveStatus = getContestStatus(contest.startTime, contest.endTime, contest.status);
-                  const isLive = effectiveStatus === "LIVE";
                   const isUpcoming = effectiveStatus === "UPCOMING";
-                  const isEnded = effectiveStatus === "ENDED";
+                  const label = effectiveStatus === "LIVE" ? "Live" : isUpcoming ? "Scheduled" : "Ended";
+                  const dateOptions = { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" } as const;
 
-            return (
-              <div
-                key={contest.id}
-                className="group relative flex flex-col justify-between rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6 transition-all duration-300 hover:border-zinc-700 hover:bg-zinc-900/80 shadow-lg card-hover-glow"
-              >
-                <div>
-                  {/* Status & Code Row */}
-                  <div className="flex items-center justify-between mb-4">
-                    {isLive ? (
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-3 py-1 text-xs font-bold text-rose-400">
-                        <span className="relative flex h-2 w-2">
-                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-75"></span>
-                          <span className="relative inline-flex h-2 w-2 rounded-full bg-rose-500"></span>
-                        </span>
-                        🔴 LIVE
-                      </span>
-                    ) : isUpcoming ? (
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-400">
-                        🟢 UPCOMING
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-800 px-3 py-1 text-xs font-medium text-zinc-400">
-                        ⚪ ENDED
-                      </span>
-                    )}
-
-                    <div className="flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs font-mono font-medium text-zinc-300">
-                      <Code className="h-3.5 w-3.5 text-indigo-400" />
-                      Code: <span className="text-indigo-300 font-bold">{contest.code}</span>
-                    </div>
-                  </div>
-
-                  <h3 className="text-xl font-bold text-white group-hover:text-indigo-400 transition">
-                    {contest.title}
-                  </h3>
-                  <p className="mt-2 text-xs text-zinc-400 line-clamp-2 leading-relaxed">
-                    {contest.description}
-                  </p>
-
-                  {/* Contest Info Grid */}
-                  <div className="mt-5 space-y-3 border-t border-zinc-800/80 pt-4">
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="flex items-center gap-2 text-xs text-zinc-300">
-                        <Users className="h-4 w-4 text-indigo-400" />
-                        <span>Participants: <strong className="text-white">{contest.totalParticipants}</strong></span>
+                  return (
+                    <article key={contest.id} className="portal-contest-row">
+                      <div className="portal-contest-summary">
+                        <div>
+                          <div className="portal-contest-meta">
+                            <span data-status={effectiveStatus} className="portal-status">{label}</span>
+                            <code>{contest.code}</code>
+                          </div>
+                          <h3>{contest.title}</h3>
+                          {contest.description && <p className="line-clamp-2">{contest.description}</p>}
+                        </div>
+                        <dl className="portal-contest-facts">
+                          <div><dt>Participants</dt><dd>{contest.totalParticipants}</dd></div>
+                          <div><dt>Duration</dt><dd>{contest.durationFormatted || (contest.durationMinutes ? `${contest.durationMinutes} min` : "2 hours")}</dd></div>
+                          <div><dt>Opens</dt><dd>{new Date(contest.startTime).toLocaleString([], dateOptions)}</dd></div>
+                          <div><dt>Closes</dt><dd>{new Date(contest.endTime).toLocaleString([], dateOptions)}</dd></div>
+                        </dl>
                       </div>
-                      <div className="flex items-center gap-2 text-xs text-zinc-300">
-                        <Clock className="h-4 w-4 text-amber-400" />
-                        <span className="truncate">
-                          Duration: <strong className="text-amber-300">{contest.durationFormatted || "2 hours"}</strong>
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-zinc-800/80 bg-zinc-950/80 px-3 py-2 text-[11px] font-mono text-zinc-400">
-                      <div className="flex items-center gap-1.5">
-                        <Calendar className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                        <span>Opens: <strong className="text-emerald-300 font-semibold">{new Date(contest.startTime).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</strong></span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <Clock className="h-3.5 w-3.5 text-rose-400 shrink-0" />
-                        <span>Closes: <strong className="text-rose-300 font-semibold">{new Date(contest.endTime).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</strong></span>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-xs">
-                      <span className="flex items-center gap-1.5 font-semibold text-[11px] text-amber-300">
-                        <Clock className="h-3.5 w-3.5 text-amber-400" />
-                        Estimated Time Needed:
-                      </span>
-                      <strong className="font-mono text-amber-200 font-bold">{contest.durationFormatted || (contest.durationMinutes ? `${contest.durationMinutes} mins` : "2 hours")}</strong>
-                    </div>
-                  </div>
-                </div>
 
                 {/* Actions Row */}
-                <div className="mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-zinc-800/80 pt-4">
+                <div className="portal-row-actions">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {isUpcoming && (
                       <>
@@ -936,6 +812,7 @@ export const OrganizerDashboard: React.FC<OrganizerDashboardProps> = ({
                                 expectedOutput: tc.expectedOutput,
                                 explanation: tc.explanation || undefined,
                                 isHidden: Boolean(tc.isHidden),
+                                points: tc.points,
                               })),
                             }))
                           );
@@ -982,7 +859,7 @@ export const OrganizerDashboard: React.FC<OrganizerDashboardProps> = ({
                     </button>
                   </div>
                 </div>
-              </div>
+              </article>
             );
           })}
         </div>
@@ -1053,7 +930,7 @@ export const OrganizerDashboard: React.FC<OrganizerDashboardProps> = ({
                       <input
                         type="text"
                         required
-                        placeholder="e.g. Software Wing Grand Coding Sprint #5"
+                        placeholder="e.g. Nexus Code Sprint #5"
                         value={title}
                         onChange={(e) => setTitle(e.target.value)}
                         className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
@@ -1355,9 +1232,14 @@ export const OrganizerDashboard: React.FC<OrganizerDashboardProps> = ({
                       className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3 py-1.5 text-xs font-semibold text-indigo-400 hover:bg-indigo-500/20"
                     >
                       <Plus className="h-3.5 w-3.5" />
-                      Add Another Problem (Problem {String.fromCharCode(65 + problemsDraft.length)})
+                      Add Another Problem (Problem {nextProblemCode(problemsDraft)})
                     </button>
                   </div>
+
+                  <QuestionDraftImport
+                    replaceExamples={examplesUnedited}
+                    onImport={(questions) => importDraftProblems(questions, examplesUnedited ? [] : problemsDraft, setProblemsDraft)}
+                  />
 
                   {problemsDraft.map((prob, pIdx) => (
                     <div
@@ -1513,7 +1395,7 @@ export const OrganizerDashboard: React.FC<OrganizerDashboardProps> = ({
                               <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-2">
                                   <span className="text-[11px] font-bold text-white">
-                                    Test Case #{tcIdx + 1}
+                                    Test Case #{tcIdx + 1}{tc.points !== undefined && ` · ${tc.points} points`}
                                   </span>
 
                                   {tc.isHidden ? (
@@ -1721,6 +1603,7 @@ export const OrganizerDashboard: React.FC<OrganizerDashboardProps> = ({
                         expectedOutput: tc.expectedOutput,
                         explanation: tc.explanation || undefined,
                         isHidden: Boolean(tc.isHidden),
+                        points: tc.points,
                       })),
                     })),
                   };
@@ -1731,47 +1614,13 @@ export const OrganizerDashboard: React.FC<OrganizerDashboardProps> = ({
                     body: JSON.stringify(updatedPayload),
                   });
 
-                  let savedContest;
-                  if (res.ok) {
-                    savedContest = await res.json();
-                  } else {
-                    const errData = await res.json().catch(() => ({}));
-                    if (errData.error) {
-                      console.warn("API notice:", errData.error);
-                    }
-                    // Resilient optimistic update so user edits reflect immediately
-                    savedContest = {
-                      ...editingContest,
-                      title: editTitle.trim(),
-                      description: editDescription,
-                      startTime: new Date(startMs).toISOString(),
-                      endTime: new Date(endMs).toISOString(),
-                      durationMinutes: editDurationMinutes,
-                      durationFormatted: durFormatted,
-                      problems: editProblemsDraft as any,
-                    };
-                  }
-
-                  if (onUpdateContest && savedContest) {
-                    onUpdateContest(savedContest);
-                  }
+                  const savedContest = await res.json().catch(() => null);
+                  if (!res.ok || !savedContest) throw new Error(savedContest?.error || "Failed to save contest. Please try again.");
+                  onUpdateContest?.(savedContest);
                   setEditingContest(null);
                 } catch (err) {
                   console.error("Error saving contest edit:", err);
-                  if (onUpdateContest) {
-                    const durFormatted = formatDurationMinutes(editDurationMinutes);
-                    onUpdateContest({
-                      ...editingContest,
-                      title: editTitle.trim(),
-                      description: editDescription,
-                      startTime: new Date(startMs).toISOString(),
-                      endTime: new Date(endMs).toISOString(),
-                      durationMinutes: editDurationMinutes,
-                      durationFormatted: durFormatted,
-                      problems: editProblemsDraft as any,
-                    });
-                  }
-                  setEditingContest(null);
+                  alert(err instanceof Error ? err.message : "Failed to save contest. Please try again.");
                 } finally {
                   setIsSavingEdit(false);
                 }
@@ -2019,9 +1868,14 @@ export const OrganizerDashboard: React.FC<OrganizerDashboardProps> = ({
                     className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-500/40 bg-cyan-500/10 px-3 py-1.5 text-xs font-semibold text-cyan-400 hover:bg-cyan-500/20 transition"
                   >
                     <Plus className="h-3.5 w-3.5" />
-                    + Add New Problem (Problem {String.fromCharCode(65 + editProblemsDraft.length)})
+                    + Add New Problem (Problem {nextProblemCode(editProblemsDraft)})
                   </button>
                 </div>
+
+                <QuestionDraftImport
+                  replaceExamples={false}
+                  onImport={(questions) => importDraftProblems(questions, editProblemsDraft, setEditProblemsDraft)}
+                />
 
                 <div className="space-y-5">
                   {editProblemsDraft.map((p, pIdx) => (
@@ -2174,7 +2028,7 @@ export const OrganizerDashboard: React.FC<OrganizerDashboardProps> = ({
                               <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-2">
                                   <span className="text-[11px] font-bold text-white">
-                                    Test Case #{tcIdx + 1}
+                                    Test Case #{tcIdx + 1}{tc.points !== undefined && ` · ${tc.points} points`}
                                   </span>
 
                                   {tc.isHidden ? (

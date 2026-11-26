@@ -1,7 +1,8 @@
+import { checkContestAccess } from "@/lib/contestAccess";
 import { NextResponse } from "next/server";
 import { prisma } from "../../../lib/prisma";
 import { getServerSession } from "next-auth";
-import { authOptions } from "../auth/[...nextauth]/route";
+import { authOptions } from "@/lib/auth";
 import { getContestStatus } from "../../../types/contest";
 
 export const dynamic = "force-dynamic";
@@ -9,7 +10,11 @@ export const revalidate = 0;
 
 export async function GET() {
   try {
+    const session = await getServerSession(authOptions);
+    const email = session?.user?.email;
+    if (!email) return NextResponse.json({ error: "Sign in to view contests." }, { status: 401 });
     const contests = await prisma.contest.findMany({
+      where: { OR: [{ creatorEmail: email }, { creatorEmail: null }] },
       include: {
         problems: {
           include: {
@@ -56,6 +61,7 @@ export async function GET() {
             expectedOutput: tc.expectedOutput,
             explanation: tc.explanation || undefined,
             isHidden: tc.isHidden,
+            points: tc.points,
           })),
         })),
       };
@@ -81,6 +87,7 @@ export async function POST(req: Request) {
   try {
     const session = await getServerSession(authOptions);
 
+    if (!session?.user?.email) return NextResponse.json({ error: "Sign in to create a contest." }, { status: 401 });
     const body = await req.json();
     const { title, code, status, startTime, endTime, durationMinutes, durationFormatted: reqDurationFormatted, description, problems } = body;
 
@@ -164,6 +171,7 @@ export async function POST(req: Request) {
                 expectedOutput: tc.expectedOutput,
                 explanation: tc.explanation || null,
                 isHidden: Boolean(tc.isHidden),
+                points: tc.points,
               })),
             },
           })),
@@ -209,6 +217,7 @@ export async function POST(req: Request) {
           expectedOutput: tc.expectedOutput,
           explanation: tc.explanation || undefined,
           isHidden: tc.isHidden,
+          points: tc.points,
         })),
       })),
     };
@@ -229,6 +238,8 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: "Contest ID is required" }, { status: 400 });
     }
 
+    const denied = await checkContestAccess(id);
+    if (denied) return denied;
     await prisma.contest.delete({
       where: { id },
     });
@@ -249,6 +260,8 @@ export async function PUT(req: Request) {
       return NextResponse.json({ error: "Contest ID is required for editing" }, { status: 400 });
     }
 
+    const denied = await checkContestAccess(id);
+    if (denied) return denied;
     const contestTitle = (title || "").trim();
     if (!contestTitle) {
       return NextResponse.json({ error: "Contest title cannot be empty" }, { status: 400 });
@@ -274,11 +287,16 @@ export async function PUT(req: Request) {
       return NextResponse.json({ error: "Start time cannot be set in the past for an upcoming contest." }, { status: 400 });
     }
 
-    // Check if contest already exists in DB by ID or Code
-    let targetContest = await prisma.contest.findFirst({
-      where: {
-        OR: [{ id }, { code: code || "" }],
-      },
+    if (problems !== undefined && !Array.isArray(problems)) {
+      return NextResponse.json({ error: "Problems must be an array" }, { status: 400 });
+    }
+    if (problems && new Set(problems.map((problem: { code: string }) => problem.code)).size !== problems.length) {
+      return NextResponse.json({ error: "Problem codes must be unique" }, { status: 400 });
+    }
+
+    const targetContest = await prisma.contest.findFirst({
+      where: { OR: [{ id }, { code: code || "" }] },
+      include: { problems: { include: { testCases: true } } },
     });
 
     // Calculate duration in minutes (preserve existing durationMinutes when updating contest timings)
@@ -306,86 +324,90 @@ export async function PUT(req: Request) {
       }
     }
 
-    let updatedContest;
-
-    const problemsData = (problems || []).map((p: any) => ({
-      code: p.code,
-      title: p.title || `Problem ${p.code}`,
-      name: p.title || `Problem ${p.code}`,
-      score: Number(p.score) || 100,
-      maxScore: Number(p.score) || 100,
-      timeLimit: typeof p.timeLimit === "number" ? p.timeLimit : parseFloat(p.timeLimit) || 1.0,
-      memoryLimit: typeof p.memoryLimit === "number" ? p.memoryLimit : parseInt(p.memoryLimit) || 256,
-      description: p.description || "",
-      testCases: {
-        create: (p.testCases || []).map((tc: any) => ({
-          input: tc.input,
-          expectedOutput: tc.expectedOutput,
-          explanation: tc.explanation || null,
-          isHidden: Boolean(tc.isHidden),
-        })),
-      },
+    const contestData = {
+      title: contestTitle,
+      name: contestTitle,
+      status: computedStatus,
+      startTime: startObj,
+      endTime: endObj,
+      durationMinutes: finalDurationMinutes,
+      durationFormatted,
+      description: description ?? "",
+    };
+    type TestCaseEdit = {
+      id?: string;
+      data: { input: string; expectedOutput: string; explanation: string | null; isHidden: boolean; points?: number };
+    };
+    type ProblemEdit = {
+      id?: string;
+      data: { code: string; title: string; name: string; score: number; maxScore: number; timeLimit: number; memoryLimit: number; description: string };
+      cases?: TestCaseEdit[];
+      removedCaseIds: string[];
+    };
+    const editedProblems: ProblemEdit[] = (problems ?? []).map((problem: { code: string; title?: string; score?: number; timeLimit: number | string; memoryLimit: number | string; description?: string; testCases?: unknown[] }) => {
+      const existing = targetContest?.problems.find((item) => item.code === problem.code);
+      const data = {
+        code: problem.code,
+        title: problem.title || `Problem ${problem.code}`,
+        name: problem.title || `Problem ${problem.code}`,
+        score: Number(problem.score) || 100,
+        maxScore: Number(problem.score) || 100,
+        timeLimit: Number.parseFloat(String(problem.timeLimit)) || 1.0,
+        memoryLimit: Number.parseInt(String(problem.memoryLimit), 10) || 256,
+        description: problem.description || "",
+      };
+      const cases = Array.isArray(problem.testCases) ? problem.testCases.map((testCase: any) => {
+        const previous = existing?.testCases.find((item) => item.id === testCase.id);
+        return {
+          id: previous?.id,
+          data: {
+            input: testCase.input,
+            expectedOutput: testCase.expectedOutput,
+            explanation: testCase.explanation || null,
+            isHidden: Boolean(testCase.isHidden),
+            points: testCase.points ?? previous?.points,
+          },
+        };
+      }) : undefined;
+      const retainedCaseIds = new Set(cases?.map((testCase: TestCaseEdit) => testCase.id));
+      const removedCaseIds = existing?.testCases.filter((testCase) => !retainedCaseIds.has(testCase.id)).map((testCase) => testCase.id) ?? [];
+      return { id: existing?.id, data, cases, removedCaseIds };
+    });
+    const include = { problems: { include: { testCases: true } } } as const;
+    const newProblems = editedProblems.filter((problem) => !problem.id).map(({ data, cases }) => ({
+      ...data,
+      testCases: { create: cases?.map((testCase) => testCase.data) },
     }));
-
-    if (targetContest) {
-      // 1. Delete existing problems for this contest to recreate clean problem list
-      await prisma.problem.deleteMany({
-        where: { contestId: targetContest.id },
-      });
-
-      // 2. Update existing contest record
-      updatedContest = await prisma.contest.update({
+    const retainedProblemIds = new Set(editedProblems.map((problem) => problem.id));
+    const removedProblemIds = targetContest?.problems.filter((problem) => !retainedProblemIds.has(problem.id)).map((problem) => problem.id) ?? [];
+    const updatedContest = targetContest
+      ? await prisma.contest.update({
         where: { id: targetContest.id },
         data: {
-          title: contestTitle,
-          name: contestTitle,
+          ...contestData,
           code: code || targetContest.code,
-          status: computedStatus,
-          startTime: startObj,
-          endTime: endObj,
-          durationMinutes: finalDurationMinutes,
-          durationFormatted: durationFormatted,
-          description: description ?? "",
-          problems: {
-            create: problemsData,
+          problems: problems === undefined ? undefined : {
+            deleteMany: { id: { in: removedProblemIds } },
+            create: newProblems,
+            update: editedProblems.flatMap(({ id, data, cases, removedCaseIds }) => id ? [{
+              where: { id },
+              data: {
+                ...data,
+                testCases: cases === undefined ? undefined : {
+                  deleteMany: { id: { in: removedCaseIds } },
+                  create: cases.filter((testCase) => !testCase.id).map((testCase) => testCase.data),
+                  update: cases.flatMap((testCase) => testCase.id ? [{ where: { id: testCase.id }, data: testCase.data }] : []),
+                },
+              },
+            }] : []),
           },
         },
-        include: {
-          problems: {
-            include: {
-              testCases: true,
-            },
-          },
-        },
+        include,
+      })
+      : await prisma.contest.create({
+        data: { ...contestData, id, code: code || generateRandomContestCode(), problems: { create: newProblems } },
+        include,
       });
-    } else {
-      // Create contest in DB if it was previously an in-memory/mock contest
-      updatedContest = await prisma.contest.create({
-        data: {
-          id: id,
-          title: contestTitle,
-          name: contestTitle,
-          code: code || "SW-" + Math.random().toString(36).substring(2, 7).toUpperCase(),
-          status: computedStatus,
-          startTime: startObj,
-          endTime: endObj,
-          durationMinutes: finalDurationMinutes,
-          durationFormatted: durationFormatted,
-          description: description ?? "",
-          totalParticipants: 0,
-          problems: {
-            create: problemsData,
-          },
-        },
-        include: {
-          problems: {
-            include: {
-              testCases: true,
-            },
-          },
-        },
-      });
-    }
 
     const formatted = {
       id: updatedContest.id,
@@ -418,6 +440,7 @@ export async function PUT(req: Request) {
           expectedOutput: tc.expectedOutput,
           explanation: tc.explanation || undefined,
           isHidden: tc.isHidden,
+          points: tc.points,
         })),
       })),
     };

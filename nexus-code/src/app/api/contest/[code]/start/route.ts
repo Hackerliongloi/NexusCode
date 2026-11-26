@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { getAttemptDeadline, getContestWindowStatus } from '@/lib/contestTiming';
 
 export async function POST(
   request: Request,
@@ -24,26 +25,15 @@ export async function POST(
       return NextResponse.json({ error: 'Contest not found' }, { status: 404 });
     }
 
-    const now = new Date();
-    const isPreview = body.isOrganizer || body.preview;
-
-    if (!isPreview) {
-      const startTime = contest.startTime ? new Date(contest.startTime) : null;
-      const endTime = contest.endTime ? new Date(contest.endTime) : null;
-
-      if (contest.status === 'ENDED') {
-        return NextResponse.json({ error: 'Contest has ended. Participation is no longer allowed.' }, { status: 400 });
-      }
-
-      if (contest.status !== 'LIVE') {
-        if (startTime && now < startTime) {
-          const formattedStart = startTime.toLocaleString();
-          return NextResponse.json({ error: `Contest has not started yet. Participation opens at ${formattedStart}.` }, { status: 400 });
-        }
-        if (endTime && now > endTime) {
-          return NextResponse.json({ error: 'Contest has ended. Participation is no longer allowed.' }, { status: 400 });
-        }
-      }
+    const status = getContestWindowStatus(contest);
+    if (status === 'UPCOMING') {
+      return NextResponse.json(
+        { error: `Contest has not started yet. Participation opens at ${contest.startTime.toLocaleString()}.` },
+        { status: 400 }
+      );
+    }
+    if (status === 'ENDED') {
+      return NextResponse.json({ error: 'Contest has ended. Participation is no longer allowed.' }, { status: 400 });
     }
 
     if (!email) {
@@ -66,27 +56,15 @@ export async function POST(
       },
     });
 
-    // Register user as participant in ContestParticipant
-    let participant = await prisma.contestParticipant.findFirst({
-      where: {
-        userId: targetUser.id,
-        contestId: contest.id
-      }
+    const participant = await prisma.contestParticipant.upsert({
+      where: { userId_contestId: { userId: targetUser.id, contestId: contest.id } },
+      update: {},
+      create: { userId: targetUser.id, contestId: contest.id },
     });
+    const attemptEndsAt = getAttemptDeadline(contest, participant.joinedAt);
 
-    if (participant && (participant.isFinished || participant.finishedAt)) {
+    if (participant.isFinished || participant.finishedAt || Date.now() >= attemptEndsAt) {
       return NextResponse.json({ error: 'You have already completed this contest. Re-attempting is restricted.' }, { status: 400 });
-    }
-
-    if (!participant) {
-      participant = await prisma.contestParticipant.create({
-        data: {
-          userId: targetUser.id,
-          contestId: contest.id,
-          joinedAt: new Date(),
-          isFinished: false
-        }
-      });
     }
 
     // Update total participants count for contest
@@ -103,6 +81,7 @@ export async function POST(
       success: true,
       message: 'Participant registered and contest started successfully',
       participantId: participant.id,
+      attemptEndsAt,
       user: {
         id: targetUser.id,
         name: targetUser.name,

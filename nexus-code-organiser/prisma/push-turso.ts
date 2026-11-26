@@ -91,6 +91,8 @@ CREATE TABLE IF NOT EXISTS "ContestParticipant" (
     "userId" TEXT NOT NULL,
     "contestId" TEXT NOT NULL,
     "joinedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "isFinished" BOOLEAN NOT NULL DEFAULT false,
+    "finishedAt" DATETIME,
     CONSTRAINT "ContestParticipant_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT "ContestParticipant_contestId_fkey" FOREIGN KEY ("contestId") REFERENCES "Contest" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );

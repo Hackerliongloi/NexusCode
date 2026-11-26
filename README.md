@@ -84,7 +84,7 @@ Create a `.env` file in both `nexus-code/` and `nexus-code-organiser/`:
 ```env
 # Auth
 NEXTAUTH_SECRET="your-super-secret-key"
-NEXTAUTH_URL="http://localhost:3000"
+NEXTAUTH_URL="http://localhost:3000" # Use http://localhost:3001 for the organiser app
 
 # Google OAuth
 GOOGLE_CLIENT_ID="your-google-client-id"
@@ -118,4 +118,4 @@ npm run dev -- -p 3001
 
 ## 📄 License & Credits
 
-Built for CS Club Competitive Programming & Algorithmic Contests. Powered by Next.js & Vercel.
+Built for competitive programming and algorithmic contests. Powered by Next.js & Vercel.

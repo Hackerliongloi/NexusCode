@@ -13,8 +13,8 @@ A full-stack, end-to-end Competitive Programming and Contest Management ecosyste
 
 | Application / Resource | Description & Target Audience | Live Link |
 | :--- | :--- | :--- |
-| 🚀 **Nexus Code Platform** | Student & Contest Participant Portal | [https://cs-club-platform.vercel.app](https://cs-club-platform.vercel.app) |
-| 🛠️ **Nexus Code Organiser** | Admin & Contest Organiser Dashboard | [https://cs-club-organiser.vercel.app](https://cs-club-organiser.vercel.app) |
+| 🚀 **Nexus Code Platform** | Student & Contest Participant Portal | [https://nexus-code-theta.vercel.app](https://nexus-code-theta.vercel.app) |
+| 🛠️ **Nexus Code Organiser** | Admin & Contest Organiser Dashboard | [https://nexus-code-organiser.vercel.app](https://nexus-code-organiser.vercel.app) |
 | 📦 **GitHub Repository** | Source Code Repository | [https://github.com/Hackerliongloi/NexusCode.git](https://github.com/Hackerliongloi/NexusCode.git) |
 
 ---
